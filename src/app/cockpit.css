@@ -95,3 +95,21 @@
 .ck .mini{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
 .ck .mini .mittel{font-size:17px}
 .ck .zwei{align-items:start}
+
+.ck .filterzeile{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:4px 0 14px}
+.ck .h2-zusatz{color:var(--r)}
+.ck .ag{padding:14px 18px}
+.ck .ag .kt{margin-bottom:8px}
+.ck .ag-n{margin-left:auto;font-weight:700;font-size:15px}
+.ck .ag-typen{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.ck .ag-typen span{font-size:12.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:2px 9px}
+.ck .ag-typen span b{color:var(--ink);margin-left:2px}
+.ck .ag-typen span.null{opacity:.45}
+.ck .ag-tag{margin-top:10px}
+.ck .ag-datum{font-size:12.5px;color:var(--muted);padding-bottom:4px;border-bottom:1px solid var(--line)}
+.ck .ag-datum b{color:var(--ink);font-size:13.5px;margin-right:4px}
+.ck .ag-zeile{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.ck .ag-zeile:last-child{border-bottom:0}
+.ck .ag-name{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;min-width:0}
+.ck .ag-name b{font-weight:600;font-size:14px}
+.ck .ag-name small{color:var(--muted);font-size:12.5px}

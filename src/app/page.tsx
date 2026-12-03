@@ -187,41 +187,44 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     if (art !== "partner") for (const k of R.K) for (const [ty, d] of [["T1", k.t1], ["T2", k.t2], ["T3", k.t3]] as const) if (d && d >= C.heute && d <= w.bis) ev.push({ d, ty, n: k.n, fk: k.fk, tg: k.tg, p: !(k.r > 0) ? k.p : 0, m: true });
     if (art !== "mandanten") for (const p of R.P) for (const [ty, d] of [["IG", p.ig], ["KS", p.ks], ["EE", p.ee], ["ONB", p.onb]] as const) if (d && d >= C.heute && d <= w.bis) ev.push({ d, ty, n: p.n, fk: p.fk, tg: p.tg, p: 0, m: false });
     const REIHE = ["T3", "T2", "T1", "ONB", "EE", "KS", "IG"];
-    const tage = [...new Set(ev.map((e) => e.d))].sort().map((d) => {
-      const gr = new Map<string, { ty: string; tg: string; n: string[]; p: number; m: boolean }>();
-      for (const e of ev.filter((x) => x.d === d)) {
-        const key = e.ty + "|" + e.tg, g = gr.get(key) ?? { ty: e.ty, tg: e.tg, n: [], p: 0, m: e.m };
-        g.n.push(e.n); g.p += e.ty === "T3" ? e.p : 0; gr.set(key, g);
-      }
-      return { d, n: ev.filter((x) => x.d === d).length, gruppen: [...gr.values()].sort((x, y) => REIHE.indexOf(x.ty) - REIHE.indexOf(y.ty) || x.tg.localeCompare(y.tg)) };
-    });
+    ev.sort((x, y) => x.d.localeCompare(y.d) || REIHE.indexOf(x.ty) - REIHE.indexOf(y.ty) || x.n.localeCompare(y.n));
     const zahl = (t: string) => ev.filter((e) => e.ty === t).length;
     const t3eur = ev.filter((e) => e.ty === "T3").reduce((s, e) => s + e.p, 0);
-    const relativ = (d: string) => d === C.heute ? "Heute" : d === plus(C.heute, 1) ? "Morgen" : `${wt(d)}`;
+    const relativ = (d: string) => d === C.heute ? "Heute" : d === plus(C.heute, 1) ? "Morgen" : wt(d);
+    const spalte = (titel: string, icon: string, liste: typeof ev, typen: string[]) => {
+      const tage = [...new Set(liste.map((e) => e.d))];
+      return (
+        <div className="karte ag">
+          <div className="kt"><Icon d={icon} />{titel}<span className="ag-n">{liste.length}</span></div>
+          <div className="ag-typen">{typen.map((t) => <span key={t} className={zahl(t) ? "" : "null"}>{t} <b>{zahl(t)}</b></span>)}</div>
+          {tage.length === 0 && <p className="notiz" style={{ padding: "10px 0" }}>Keine Termine im Zeitraum.</p>}
+          {tage.map((d) => (
+            <div key={d} className="ag-tag">
+              <div className="ag-datum"><b>{relativ(d)}</b> {kurz(d)}</div>
+              {liste.filter((e) => e.d === d).map((e, i) => (
+                <div key={i} className="ag-zeile">
+                  <span className={`typ ${e.m ? "" : "partner"}`}>{e.ty}</span>
+                  <div className="ag-name"><b>{e.n}</b>{e.tg && <small>über {e.tg}</small>}</div>
+                  <div className="tg-eur">{e.ty === "T3" && e.p ? keur(e.p) : ""}</div>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+      );
+    };
     return (
       <div className="ck">{kopf}
-        <div className="zeile"><h2>{ev.length} Termine bis {wt(w.bis)} {kurz(w.bis)}</h2>
-          <div className="seg">{fen.map((x) => <Link key={x.id} href={href({ win: x.id })} className={x.id === w.id ? "an" : ""}>{x.name}</Link>)}</div></div>
-        <div className="raster drei">
-          <div className="kachel"><div className="lab">Mandantenprozess</div><div className="gross">{zahl("T1") + zahl("T2") + zahl("T3")}</div><div className="notiz">T1 {zahl("T1")} · T2 {zahl("T2")} · T3 {zahl("T3")}</div></div>
-          <div className="kachel hervor"><div className="lab">Umsatz in den T3</div><div className="gross">{keur(t3eur)}</div><div className="notiz">Prognose, noch nicht realisiert</div></div>
-          <div className="kachel"><div className="lab">Partnerprozess</div><div className="gross">{zahl("IG") + zahl("KS") + zahl("EE") + zahl("ONB")}</div><div className="notiz">IG {zahl("IG")} · KS {zahl("KS")} · EE {zahl("EE")} · ONB {zahl("ONB")}</div></div>
+        <h2>{ev.length} Termine bis {wt(w.bis)} {kurz(w.bis)}{t3eur > 0 && <span className="h2-zusatz"> · {keur(t3eur)} in den T3</span>}</h2>
+        <div className="filterzeile">
+          <div className="seg">{fen.map((x) => <Link key={x.id} href={href({ win: x.id })} className={x.id === w.id ? "an" : ""}>{x.name}</Link>)}</div>
+          <div className="seg">{[["alle", "Alle"], ["mandanten", "Mandanten"], ["partner", "Partner"]].map(([k, t]) => <Link key={k} href={href({ art: k === "alle" ? undefined : k })} className={art === k ? "an" : ""}>{t}</Link>)}</div>
         </div>
-        <div className="seg">{[["alle", "Alle"], ["mandanten", "Mandanten"], ["partner", "Partner"]].map(([k, t]) => <Link key={k} href={href({ art: k === "alle" ? undefined : k })} className={art === k ? "an" : ""}>{t}</Link>)}</div>
-        {tage.length === 0 && <div className="karte sub">Keine Termine im Zeitraum.</div>}
-        {tage.map((t) => (
-          <div key={t.d} className="karte tag">
-            <div className="tag-kopf"><b>{relativ(t.d)}</b><span>{kurz(t.d)}</span><em>{t.n} {t.n === 1 ? "Termin" : "Termine"}</em></div>
-            {t.gruppen.map((g) => (
-              <div key={g.ty + g.tg} className="tg-zeile">
-                <span className={`typ ${g.m ? "" : "partner"}`}>{g.ty}</span>
-                <div className="tg-namen"><b>{g.n.join(", ")}</b>{g.tg && <small>über {g.tg}</small>}</div>
-                <div className="tg-eur">{g.p ? keur(g.p) : ""}</div>
-              </div>
-            ))}
-          </div>
-        ))}
-        <p className="sub">Aus Elite Call, nur Termine mit Datum. Gleiche Terminart über denselben Tippgeber ist zusammengefasst.</p>
+        <div className={art === "alle" ? "zwei" : ""}>
+          {art !== "partner" && spalte("Mandanten", KAL, ev.filter((e) => e.m), ["T1", "T2", "T3"])}
+          {art !== "mandanten" && spalte("Partner", LEUTE, ev.filter((e) => !e.m), ["IG", "KS", "EE", "ONB"])}
+        </div>
+        <p className="sub">Aus Elite Call, nur Termine mit Datum. Euro-Betrag = Prognose im T3.</p>
       </div>
     );
   }

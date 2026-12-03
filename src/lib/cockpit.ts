@@ -19,6 +19,7 @@ export type Cockpit = {
   ziele: Record<string, number>; // Gruppe → BWS-Ziel des Monats
   akquise: Record<"heute" | "woche" | "monat", Akq[]>;
   ecFehler: string | null;
+  appFehler: string | null;
 };
 
 const ECKEY = () => process.env.ELITE_CALL_SECRET_KEY;
@@ -38,7 +39,8 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   const heute = heuteBerlin(), monat = heute.slice(0, 7);
 
   // --- Team-App: Struktur unter Jonas und direkte Ebene ---
-  const { data: pl } = await db.from("partner").select("id, name, fk_id, position, fuehrungskraft, aktiv, archiviert_am");
+  const { data: pl, error: pe } = await db.from("partner").select("id, name, fk_id, position, fuehrungskraft, aktiv, archiviert_am");
+  const appFehler = pe ? `Team-App-Daten nicht lesbar (SUPABASE_SECRET_KEY prüfen – muss der Secret Key aus dem Team-App-Projekt sein): ${pe.message}` : null;
   const partner = (pl ?? []).filter((p) => !p.archiviert_am);
   const von = new Map(partner.map((p) => [p.id, p]));
   const direkt = (id: string): string | null => { // Gruppe = Partner direkt unter Jonas, über den id hängt
@@ -112,5 +114,5 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
     }
   } catch (e) { ecFehler = "Elite Call nicht erreichbar: " + ((e as Error).message || String(e)); }
 
-  return { heute, gruppen, kunden, pot, ziele, akquise, ecFehler };
+  return { heute, gruppen, kunden, pot, ziele, akquise, ecFehler, appFehler };
 }

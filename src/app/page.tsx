@@ -82,6 +82,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
       </nav>
       <div className="chips">{filter.map((x) => <Link key={x.id} href={href({ f: x.id })} className={`${f === x.id ? "an" : ""} ${x.sum ? "sum" : ""}`}>{x.name}</Link>)}</div>
+      {C.appFehler && <div className="warn">{C.appFehler}</div>}
       {C.ecFehler && <div className="warn">{C.ecFehler}</div>}
     </>
   );

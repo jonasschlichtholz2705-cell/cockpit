@@ -1,0 +1,192 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import type { Metadata } from "next";
+import { Skelett } from "@/components/skelett";
+import { Karte } from "@/components/liga";
+import { ladeIch } from "@/lib/ich";
+import { ladeCockpit, wochenStart, type Cockpit, type Akq } from "@/lib/cockpit";
+import "./cockpit.css";
+import { abmelden } from "./login/actions";
+
+export const metadata: Metadata = { title: "Cockpit" };
+
+type Such = { tab?: string; f?: string; per?: string; win?: string };
+const eur = (v: number) => `${Math.round(v || 0).toLocaleString("de-DE")} €`;
+const keur = (v: number) => (v >= 100000 ? `${Math.round(v / 1000).toLocaleString("de-DE")} Tsd. €` : eur(v));
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "–");
+const zahl = (v: number) => (Math.round(v * 10) / 10).toLocaleString("de-DE");
+const plus = (t: string, n: number) => { const d = new Date(t + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const wt = (t: string) => ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"][new Date(t + "T12:00:00Z").getUTCDay()];
+const kurz = (t: string) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
+const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+
+function fenster(t: string) {
+  const [y, m] = t.split("-").map(Number);
+  const ende = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  let mo = plus(t, 1); while (new Date(mo + "T12:00:00Z").getUTCDay() !== 1) mo = plus(mo, 1);
+  const f15 = +t.slice(8, 10) <= 15 ? t.slice(0, 8) + "15" : new Date(Date.UTC(y, m, 15)).toISOString().slice(0, 10);
+  return [{ id: "0", name: "Heute", bis: t }, { id: "1", name: "1 Tag", bis: plus(t, 1) }, { id: "3", name: "3 Tage", bis: plus(t, 3) }, { id: "7", name: "7 Tage", bis: plus(t, 7) },
+    { id: "mo", name: "Bis Montag", bis: mo }, { id: "15", name: "Bis 15.", bis: f15 }, { id: "me", name: "Bis Monatsende", bis: ende }];
+}
+
+function rechne(C: Cockpit, sel: (g: string) => boolean) {
+  const t = C.heute, M = t.slice(0, 7), imM = (d: string) => !!d && d.slice(0, 7) === M;
+  const K = C.kunden.filter((k) => sel(k.g)), P = C.pot.filter((p) => sel(p.g));
+  const real = K.filter((k) => k.r > 0 && imM(k.t3)).reduce((s, k) => s + k.r, 0);
+  const fix = K.filter((k) => k.t3 && k.t3 >= t && k.p > 0 && !(k.r > 0));
+  const ueber = K.filter((k) => k.t3 && k.t3 < t && k.p > 0 && !(k.r > 0));
+  const offen = K.filter((k) => k.p > 0 && !(k.r > 0)).reduce((s, k) => s + k.p, 0);
+  const fen = fenster(t).map((w) => { const l = fix.filter((k) => k.t3 <= w.bis); return { ...w, summe: l.reduce((s, k) => s + k.p, 0), n: l.length }; });
+  const anz = { t1: K.filter((k) => imM(k.t1)).length, t2: K.filter((k) => imM(k.t2)).length, t3: K.filter((k) => imM(k.t3)).length, abs: K.filter((k) => k.r > 0 && imM(k.t3)).length,
+    ig: P.filter((p) => imM(p.ig)).length, ks: P.filter((p) => imM(p.ks)).length, ee: P.filter((p) => imM(p.ee)).length, onb: P.filter((p) => imM(p.onb)).length, pot: P.length, egv: P.filter((p) => p.egv).length };
+  const ziel = Object.entries(C.ziele).filter(([g]) => sel(g)).reduce((s, [, v]) => s + v, 0);
+  return { K, P, real, ueber, offen, fen, anz, ziel };
+}
+const summe = (l: Akq[]) => l.reduce((s, a) => ({ eoa: s.eoa + a.eoa, an: s.an + a.an, tel: s.tel + a.tel, ter: s.ter + a.ter, t1: s.t1 + a.t1, ig: s.ig + a.ig, h: s.h + a.h }), { eoa: 0, an: 0, tel: 0, ter: 0, t1: 0, ig: 0, h: 0 });
+
+const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>;
+const POKAL = "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3";
+const KAL = "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4";
+const LEUTE = "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7";
+const PFEIL = "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z";
+
+async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
+  const { ich } = await ladeIch();
+  if (!ich) return null;
+  if (ich.rolle !== "admin") return <Karte>Das Cockpit ist nur für Jonas.</Karte>;
+  const sp = await searchParams, C = await ladeCockpit(ich.id);
+  const tab = sp.tab ?? "umsatz", per = (["heute", "woche", "monat"].includes(sp.per ?? "") ? sp.per : "woche") as "heute" | "woche" | "monat";
+  const filter = [{ id: "alle", name: "Gesamt", sum: true }, { id: "rest", name: "Restbereich", sum: true }, ...C.gruppen.map((g) => ({ ...g, sum: false }))];
+  const f = filter.some((x) => x.id === sp.f) ? sp.f! : "alle";
+  const istRest = (g: string) => !!C.gruppen.find((x) => x.id === g)?.rest;
+  const sel = (g: string) => f === "alle" || (f === "rest" ? istRest(g) : f === g);
+  const fName = filter.find((x) => x.id === f)!.name;
+  const gName = (g: string) => C.gruppen.find((x) => x.id === g)?.name.replace(" (eigene Prozesse)", "") ?? "–";
+  const href = (neu: Such) => { const q = new URLSearchParams(); for (const [k, v] of Object.entries({ tab, f, per, win: sp.win, ...neu })) if (v) q.set(k, v); return `/?${q}`; };
+  const R = rechne(C, sel), monatName = MONATE[+C.heute.slice(5, 7) - 1];
+
+  const kopf = (
+    <>
+      <div>
+        <h1>Cockpit</h1>
+        <p className="sub">{kurz(C.heute)} · Elite Call und Team-App live · Seite neu laden aktualisiert</p>
+      </div>
+      <nav className="reiter">
+        {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
+      </nav>
+      <div className="chips">{filter.map((x) => <Link key={x.id} href={href({ f: x.id })} className={`${f === x.id ? "an" : ""} ${x.sum ? "sum" : ""}`}>{x.name}</Link>)}</div>
+      {C.ecFehler && <div className="warn">{C.ecFehler}</div>}
+    </>
+  );
+
+  if (tab === "ebene") {
+    const zeile = (name: string, s: (g: string) => boolean, kl: string, mitZiel: boolean) => {
+      const r = rechne(C, s), a = summe(C.akquise.woche.filter((x) => s(x.g))), w7 = r.fen[3], me = r.fen[6];
+      return <tr key={name} className={kl}><td>{name}</td><td>{eur(r.real)}</td><td>{mitZiel && r.ziel ? pct(r.real, r.ziel) : "–"}</td><td>{eur(w7.summe)}</td><td>{eur(me.summe)}</td><td>{eur(r.offen)}</td>
+        <td>{r.anz.t1} / {r.anz.t2} / {r.anz.t3}</td><td>{r.anz.ig}</td><td>{r.anz.ks}</td><td>{r.anz.ee} / {r.anz.onb}</td><td>{r.anz.pot}</td><td>{a.eoa.toLocaleString("de-DE")}</td><td>{a.tel}</td></tr>;
+    };
+    const rest = rechne(C, istRest);
+    return (
+      <div className="ck">{kopf}
+        <h2>Restbereich: {eur(rest.real)} realisiert, {eur(rest.fen[6].summe)} fixiert</h2>
+        <p className="sub">Restbereich = du und alle direkten Partner ohne eigenen Seniorberater-Bereich, jeweils mit allem darunter.</p>
+        <div className="tab"><table><thead><tr><th>Bereich</th><th>Realisiert</th><th>vom Ziel</th><th>Fix 7 T.</th><th>Fix Monat</th><th>Prognose</th><th>T1/T2/T3</th><th>IG</th><th>KS</th><th>EE/ONB</th><th>Potenz.</th><th>EOAs W.</th><th>Tel. W.</th></tr></thead>
+          <tbody>
+            {C.gruppen.filter((g) => g.rest).map((g) => zeile(g.name, (x) => x === g.id, "einzug", true))}
+            {zeile("Restbereich", istRest, "summe", true)}
+            {C.gruppen.filter((g) => !g.rest).map((g) => zeile(`${g.name} (Linie)`, (x) => x === g.id, "", true))}
+            {zeile("Gesamt", () => true, "gesamt", true)}
+          </tbody></table></div>
+        <p className="sub">Ziele = BWS-Ziele aus den Elite-Call-Monatszielen. Akquise-Spalten: aktuelle Woche aus der Team-App.</p>
+      </div>
+    );
+  }
+
+  if (tab === "akquise") {
+    const l = C.akquise[per].filter((a) => sel(a.g)).sort((a, b) => b.eoa - a.eoa), s = summe(l);
+    const stufen: [string, number, number | null, number | null][] = [["EOAs", s.eoa, null, null], ["Antworten", s.an, s.eoa, 10], ["Telefonate", s.tel, s.an, 10], ["Termine gelegt", s.ter, s.tel, null], ["T1", s.t1, s.ter, null]];
+    const mx = Math.max(1, s.eoa);
+    return (
+      <div className="ck">{kopf}
+        <div className="zeile"><h2>{fName}: {s.eoa.toLocaleString("de-DE")} EOAs {per === "heute" ? "heute" : per === "woche" ? "diese Woche" : "diesen Monat"}</h2>
+          <div className="seg">{[["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"]].map(([k, t]) => <Link key={k} href={href({ per: k })} className={per === k ? "an" : ""}>{t}</Link>)}</div></div>
+        <div className="zwei">
+          <div className="karte"><div className="kt"><Icon d={PFEIL} />Akquise-Trichter</div><div className="trichter">
+            {stufen.map(([n, v, vor, std]) => { const q = vor ? (v / vor) * 100 : null; return (
+              <div key={n} className="tz"><span>{n}</span><div className="balken"><i style={{ width: `${Math.max(v ? 1.5 : 0, (v / mx) * 100)}%` }} /></div><b>{v.toLocaleString("de-DE")}</b>
+                <span>{q !== null && <span className={`pill ${std ? (q >= std ? "ok" : "schlecht") : "neutral"}`}>{Math.round(q)} %{std ? ` / ${std}` : ""}</span>}</span></div>); })}
+          </div></div>
+          <div className="karte"><div className="kt"><Icon d={LEUTE} />Termine aus der Akquise</div><div className="raster">
+            <div className="kachel"><div className="lab">IG gelegt</div><div className="gross">{s.ig}</div></div>
+            <div className="kachel"><div className="lab">T1 gelegt</div><div className="gross">{s.t1}</div></div>
+            <div className="kachel"><div className="lab">Akquise-Std.</div><div className="gross">{zahl(s.h)}</div></div>
+            <div className="kachel"><div className="lab">Aktiv</div><div className="gross">{l.filter((a) => a.eoa > 0).length}/{l.length}</div></div>
+          </div></div>
+        </div>
+        <div className="tab"><table><thead><tr><th>Partner</th><th>Linie</th><th>EOAs</th><th>Antw.</th><th>Quote</th><th>Telef.</th><th>Termine</th><th>T1</th><th>IG</th><th>Std.</th></tr></thead><tbody>
+          {l.map((a) => <tr key={a.id}><td>{a.n}</td><td>{gName(a.g)}</td><td>{a.eoa.toLocaleString("de-DE")}</td><td>{a.an}</td>
+            <td>{a.eoa ? <span className={`pill ${a.an / a.eoa >= 0.1 ? "ok" : "schlecht"}`}>{Math.round((a.an / a.eoa) * 100)} %</span> : "–"}</td><td>{a.tel}</td><td>{a.ter}</td><td>{a.t1}</td><td>{a.ig}</td><td>{zahl(a.h)}</td></tr>)}
+        </tbody></table></div>
+        <p className="sub">Woche ab {kurz(wochenStart(C.heute))}. Standard: 10 % Antworten je EOA, 10 % Telefonate je Antwort.</p>
+      </div>
+    );
+  }
+
+  if (tab === "termine") {
+    const fen = fenster(C.heute), w = fen.find((x) => x.id === sp.win) ?? fen[3];
+    const ev: { d: string; ty: string; n: string; fk: string; tg: string; p: number }[] = [];
+    for (const k of R.K) for (const [ty, d] of [["T1", k.t1], ["T2", k.t2], ["T3", k.t3]] as const) if (d && d >= C.heute && d <= w.bis) ev.push({ d, ty, n: k.n, fk: k.fk, tg: k.tg, p: ty === "T3" && !(k.r > 0) ? k.p : 0 });
+    for (const p of R.P) for (const [ty, d] of [["IG", p.ig], ["KS", p.ks], ["EE", p.ee], ["ONB", p.onb]] as const) if (d && d >= C.heute && d <= w.bis) ev.push({ d, ty, n: p.n, fk: p.fk, tg: p.tg, p: 0 });
+    ev.sort((a, b) => a.d.localeCompare(b.d) || a.ty.localeCompare(b.ty));
+    const je: Record<string, number> = {}; ev.forEach((e) => (je[e.ty] = (je[e.ty] ?? 0) + 1));
+    return (
+      <div className="ck">{kopf}
+        <div className="zeile"><h2>{ev.length} Termine bis {kurz(w.bis)}</h2>
+          <div className="seg">{fen.map((x) => <Link key={x.id} href={href({ win: x.id })} className={x.id === w.id ? "an" : ""}>{x.name}</Link>)}</div></div>
+        <p className="sub">{["T1", "T2", "T3", "IG", "KS", "EE", "ONB"].map((t) => `${t} ${je[t] ?? 0}`).join(" · ")} · aus Elite Call, nur Termine mit Datum</p>
+        <div className="tab"><table><thead><tr><th>Datum</th><th>Typ</th><th>Name</th><th>FK</th><th>Tippgeber</th><th>Prognose</th></tr></thead><tbody>
+          {ev.length ? ev.map((e, i) => <tr key={i}><td>{wt(e.d)} {kurz(e.d)}</td><td><span className="typ">{e.ty}</span></td><td>{e.n}</td><td>{e.fk.split(" ")[0]}</td><td>{e.tg}</td><td>{e.p ? eur(e.p) : ""}</td></tr>)
+            : <tr><td colSpan={6} className="sub">Keine Termine im Zeitraum</td></tr>}
+        </tbody></table></div>
+      </div>
+    );
+  }
+
+  const me = R.fen[6], mx = Math.max(1, ...R.fen.map((x) => x.summe));
+  const rW = R.ziel ? Math.min(100, (R.real / R.ziel) * 100) : 0, fW = R.ziel ? Math.min(100 - rW, (me.summe / R.ziel) * 100) : 0;
+  return (
+    <div className="ck">{kopf}
+      <h2>{fName}: {eur(R.real + me.summe)} bis Monatsende in Sicht</h2>
+      <p className="sub">Realisiert im {monatName} plus alle Kunden mit festem T3-Datum und Prognose.</p>
+      <div className="karte"><div className="kt"><Icon d={POKAL} />Controlling · Umsatz vom Ziel</div>
+          <div className="kachel"><div className="lab">Realisiert im Monat</div><div className="gross">{eur(R.real)}</div>
+            <div className="notiz">{R.ziel ? `${pct(R.real, R.ziel)} von ${eur(R.ziel)}` : "kein Monatsziel in Elite Call"} · {R.anz.abs} Abschlüsse</div></div>
+          <div className="meter"><i style={{ left: 0, width: `${rW}%`, background: "var(--r)" }} /><i style={{ left: `${rW}%`, width: `${fW}%`, background: "rgba(224,68,58,.38)" }} /></div>
+          <p className="notiz">rot realisiert · hell fixiert bis Monatsende {eur(me.summe)}</p>
+          <div className="raster" style={{ marginTop: 10 }}>
+            <div className="kachel"><div className="lab">Erwartet Monatsende</div><div className="mittel">{R.ziel ? pct(R.real + me.summe, R.ziel) : eur(R.real + me.summe)}</div></div>
+            <div className="kachel"><div className="lab">Offene Prognose</div><div className="mittel">{keur(R.offen)}</div></div>
+          </div>
+        </div>
+        <div className="karte"><div className="kt"><Icon d={KAL} />Fixierter Umsatz · T3 mit Datum und Prognose, kumuliert ab heute</div>
+          <div className="fenster">{R.fen.map((w) => (
+            <div key={w.id} className="kachel"><div className="lab">{w.name}</div><div className="saeule"><i style={{ height: `${(w.summe / mx) * 100}%` }} /></div>
+              <div style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{keur(w.summe)}</div><div className="notiz">{w.n} T3 · bis {kurz(w.bis)}</div></div>))}</div>
+      </div>
+      {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Bitte in Elite Call nachtragen.</div>}
+      <div className="karte"><div className="kt"><Icon d={LEUTE} />Termine und Partnerprozess im {monatName}</div>
+        <div className="raster">{([["T1", R.anz.t1], ["T2", R.anz.t2], ["T3", R.anz.t3], ["Abschlüsse", R.anz.abs], ["IG", R.anz.ig], ["KS", R.anz.ks], ["EE", R.anz.ee], ["ONB", R.anz.onb], ["Potenziale gesamt", R.anz.pot], ["EGV gesamt", R.anz.egv]] as const)
+          .map(([l, v]) => <div key={l} className="kachel"><div className="lab">{l}</div><div className="gross">{v}</div></div>)}</div>
+      </div>
+    </div>
+  );
+}
+
+export default function Seite(props: PageProps<"/">) {
+  return (
+    <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))] lg:px-8 lg:py-8">
+      <Suspense fallback={<Skelett />}><Inhalt searchParams={props.searchParams as Promise<Such>} /></Suspense>
+      <form action={abmelden} className="pt-6 text-center"><button className="text-sm text-muted underline">Abmelden</button></form>
+    </main>
+  );
+}

@@ -1,0 +1,24 @@
+.DS_Store
+node_modules/
+.next/
+out/
+build/
+coverage/
+.vercel/
+*.zip
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+
+# Umgebungsvariablen: nie committen, nur die Vorlage
+.env*
+!.env.example
+
+# Google-Dienstkonto-Schlüssel nie ins Repo
+*service-account*.json
+*-key.json
+
+# Supabase CLI
+supabase/.temp/
+supabase/.branches/

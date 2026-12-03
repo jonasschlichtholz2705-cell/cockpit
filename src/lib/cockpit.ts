@@ -50,7 +50,7 @@ async function holeAza(db: any, monat: string): Promise<{ aza: Aza | null; fehle
 
 // Ergebnis wird 1 Minute zwischengespeichert: Reiter- und Filterwechsel sind dann sofort da.
 export async function ladeCockpit(ichId: string): Promise<Cockpit> {
-  "use cache";
+  "use cache: remote"; // auf Vercel geteilt über alle Server, "use cache" allein hält nur im Speicher einer Instanz
   cacheLife({ stale: 60, revalidate: 60, expire: 600 });
   cacheTag("cockpit");
   const db = createAdminClient();

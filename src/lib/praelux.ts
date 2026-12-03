@@ -37,7 +37,7 @@ const name = (p?: { first_name?: string; last_name?: string; firstname?: string;
 
 // Fehler werden als Text zurückgegeben: Next.js verschluckt Fehlermeldungen aus "use cache" in Produktion.
 export async function ladePraelux(monat: string): Promise<{ aza: Aza | null; fehler: string | null }> {
-  "use cache";
+  "use cache: remote"; // auf Vercel geteilt über alle Server, "use cache" allein hält nur im Speicher einer Instanz
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("praelux");
   try { return { aza: await lade(monat), fehler: null }; }

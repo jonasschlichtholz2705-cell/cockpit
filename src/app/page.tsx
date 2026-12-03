@@ -28,7 +28,7 @@ function fenster(t: string) {
   let mo = plus(t, 1); while (new Date(mo + "T12:00:00Z").getUTCDay() !== 1) mo = plus(mo, 1);
   const f15 = +t.slice(8, 10) <= 15 ? t.slice(0, 8) + "15" : new Date(Date.UTC(y, m, 15)).toISOString().slice(0, 10);
   return [{ id: "0", name: "Heute", bis: t }, { id: "1", name: "1 Tag", bis: plus(t, 1) }, { id: "3", name: "3 Tage", bis: plus(t, 3) }, { id: "7", name: "7 Tage", bis: plus(t, 7) },
-    { id: "mo", name: "Bis Montag", bis: mo }, { id: "15", name: "Bis 15.", bis: f15 }, { id: "me", name: "Bis Monatsende", bis: ende }]
+    { id: "mo", name: "Bis Montag", bis: mo }, { id: "15", name: "Bis 15.", bis: f15 }, { id: "me", name: "Monatsende", bis: ende }]
     .sort((a, b) => a.bis.localeCompare(b.bis)); // chronologisch, damit die Liste von oben nach unten wächst
 }
 
@@ -226,29 +226,32 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     <div className="ck">{kopf}
       <h2>{fName}: {eur(R.real + me.summe)} bis Monatsende in Sicht</h2>
       <p className="sub">Realisiert im {monatName} plus alle Kunden mit festem T3-Datum und Prognose.</p>
-      <div className="karte"><div className="kt"><Icon d={POKAL} />Controlling · Umsatz vom Ziel</div>
-          <div className="kachel"><div className="lab">Realisiert im Monat</div><div className="gross">{eur(R.real)}</div>
-            <div className="notiz">{R.ziel ? `${pct(R.real, R.ziel)} von ${eur(R.ziel)}` : "kein Monatsziel in Elite Call"} · {R.anz.abs} Abschlüsse</div></div>
+      <div className="zwei">
+        <div className="karte"><div className="kt"><Icon d={POKAL} />Umsatz vom Ziel</div>
+          <div className="lab">Realisiert im {monatName}</div><div className="gross">{eur(R.real)}</div>
+          <div className="notiz">{R.ziel ? `${pct(R.real, R.ziel)} von ${eur(R.ziel)}` : "kein Monatsziel in Elite Call"} · {R.anz.abs} Abschlüsse</div>
           <div className="meter"><i style={{ left: 0, width: `${rW}%`, background: "var(--r)" }} /><i style={{ left: `${rW}%`, width: `${fW}%`, background: "rgba(224,68,58,.38)" }} /></div>
-          <p className="notiz">rot realisiert · hell fixiert bis Monatsende {eur(me.summe)}</p>
-          <div className="raster" style={{ marginTop: 10 }}>
-            <div className="kachel"><div className="lab">Erwartet Monatsende</div><div className="mittel">{R.ziel ? pct(R.real + me.summe, R.ziel) : eur(R.real + me.summe)}</div></div>
-            <div className="kachel"><div className="lab">Offene Prognose</div><div className="mittel">{keur(R.offen)}</div></div>
+          <p className="notiz">rot realisiert · hell fixiert bis Monatsende</p>
+          <div className="mini">
+            <div><div className="lab">Fixiert bis Monatsende</div><div className="mittel">{keur(me.summe)}</div></div>
+            <div><div className="lab">Erwartet</div><div className="mittel">{R.ziel ? pct(R.real + me.summe, R.ziel) : keur(R.real + me.summe)}</div></div>
+            <div><div className="lab">Offene Prognose</div><div className="mittel">{keur(R.offen)}</div></div>
           </div>
         </div>
-        <div className="karte"><div className="kt"><Icon d={KAL} />Fixierter Umsatz · T3 mit Datum und Prognose, kumuliert ab heute</div>
+        <div className="karte"><div className="kt"><Icon d={KAL} />Fixierter Umsatz ab heute</div>
           <div className="zf">{R.fen.map((w) => {
             const alt = w.summe - w.plus;
             return (
               <div key={w.id} className={`zr ${w.plus ? "" : "leer"}`}>
-                <div className="t">{w.name}<small>bis {wt(w.bis)} {kurz(w.bis)}</small></div>
+                <div className="t">{w.name}<small>{wt(w.bis)} {kurz(w.bis)}</small></div>
                 <div className="b"><i style={{ width: `${(alt / mx) * 100}%` }} /><i className="neu" style={{ left: `${(alt / mx) * 100}%`, width: `${(w.plus / mx) * 100}%` }} /></div>
-                <div className="s">{keur(w.summe)}<small>{w.plus ? `+${keur(w.plus)} neu` : "nichts Neues"}</small></div>
-                {w.neu.length > 0 && <div className="k">{w.neu.map((k) => <span key={k.n + k.t3}>{k.n} · {kurz(k.t3)} · {keur(k.p)}{k.fk ? ` · ${k.fk}` : ""}</span>)}</div>}
+                <div className="s">{keur(w.summe)}{w.plus > 0 && <small>+{keur(w.plus)}</small>}</div>
+                {w.neu.length > 0 && <div className="k">{w.neu.map((k) => `${k.n} ${kurz(k.t3)} · ${keur(k.p)}`).join("  ·  ")}</div>}
               </div>
             );
           })}</div>
-          <p className="notiz" style={{ marginTop: 8 }}>Kumuliert ab heute. Heller Teil: neu in diesem Zeitraum dazugekommen.</p>
+          <p className="notiz" style={{ marginTop: 6 }}>T3 mit Datum und Prognose, kumuliert. Hell: neu dazugekommen.</p>
+        </div>
       </div>
       {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Bitte in Elite Call nachtragen.</div>}
       <div className="zwei">

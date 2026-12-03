@@ -1,5 +1,7 @@
 import "server-only";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
+import { leseAza, speichereAza, type Aza, type AzaVertrag } from "@/lib/aza";
+import { ladePraelux } from "@/lib/praelux";
 import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bereiche } from "@/lib/bereiche";
@@ -20,7 +22,9 @@ export type Cockpit = {
   ziele: Record<string, number>; // Gruppe → BWS-Ziel des Monats
   akquise: Record<"heute" | "woche" | "monat", Akq[]>;
   ecFehler: string | null;
+  pxFehler: string | null;
   appFehler: string | null;
+  aza: (Omit<Aza, "vertraege"> & { vertraege: (AzaVertrag & { g: string })[] }) | null; // Ist-Umsatz aus PraeLux
 };
 
 const ECKEY = () => process.env.ELITE_CALL_SECRET_KEY;
@@ -35,10 +39,24 @@ export function wochenStart(t: string) {
   d.setUTCDate(d.getUTCDate() - w); return d.toISOString().slice(0, 10);
 }
 
+// AzA live aus PraeLux (alle 5 Minuten neu), sonst letzter gespeicherter Stand
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function holeAza(db: any, monat: string): Promise<{ aza: Aza | null; fehler: string | null }> {
+  try {
+    const aza = await ladePraelux(monat);
+    speichereAza(db, aza).catch(() => {});
+    return { aza, fehler: null };
+  } catch (e) {
+    const alt = await leseAza(db).catch(() => null);
+    return { aza: alt, fehler: (e as Error).message || String(e) };
+  }
+}
+
 // Ergebnis wird 1 Minute zwischengespeichert: Reiter- und Filterwechsel sind dann sofort da.
 export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   "use cache";
   cacheLife({ stale: 60, revalidate: 60, expire: 600 });
+  cacheTag("cockpit");
   const db = createAdminClient();
   const heute = heuteBerlin(), monat = heute.slice(0, 7);
   const start = { heute, woche: wochenStart(heute), monat: monat + "-01" };
@@ -46,11 +64,13 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   const ec = ECKEY() ? createClient(ECURL(), ECKEY()!, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 
   // Alles, was nicht voneinander abhängt, gleichzeitig laden
-  const [{ data: pl, error: pe }, { data: ein }, ecTeam] = await Promise.all([
+  const [{ data: pl, error: pe }, { data: ein }, ecTeam, azaErg] = await Promise.all([
     db.from("partner").select("id, name, fk_id, position, fuehrungskraft, aktiv, archiviert_am"),
     db.from("eintrag").select("partner_id, datum, eoa, antworten, telefonat_terminiert, t0, t1, ig, akquise_h").gte("datum", vonTag).lte("datum", heute),
     ec ? ec.from("team").select("id, name, fk") : Promise.resolve(null),
+    holeAza(db, `${monat.slice(5, 7)}.${monat.slice(0, 4)}`),
   ]);
+  const { aza: azaRoh, fehler: pxFehler } = azaErg;
   const appFehler = pe ? `Team-App-Daten nicht lesbar (SUPABASE_SECRET_KEY prüfen – muss der Secret Key aus dem Team-App-Projekt sein): ${pe.message}` : null;
   const partner = (pl ?? []).filter((p) => !p.archiviert_am);
   const von = new Map(partner.map((p) => [p.id, p]));
@@ -121,5 +141,7 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
     }
   } catch (e) { ecFehler = "Elite Call nicht erreichbar: " + ((e as Error).message || String(e)); }
 
-  return { heute, gruppen, kunden, pot, ziele, akquise, ecFehler, appFehler };
+  // AzA-Anträge über den Vertriebspartner der direkten Ebene zuordnen ("?" = niemand aus deiner Struktur erkannt)
+  const aza = azaRoh ? { ...azaRoh, vertraege: azaRoh.vertraege.map((v) => ({ ...v, g: gruppeVonName(v.vp) ?? "?" })) } : null;
+  return { heute, gruppen, kunden, pot, ziele, akquise, ecFehler, appFehler, aza, pxFehler };
 }

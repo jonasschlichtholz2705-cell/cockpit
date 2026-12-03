@@ -35,21 +35,26 @@ function fenster(t: string) {
 function rechne(C: Cockpit, sel: (g: string) => boolean) {
   const t = C.heute, M = t.slice(0, 7), imM = (d: string) => !!d && d.slice(0, 7) === M;
   const K = C.kunden.filter((k) => sel(k.g)), P = C.pot.filter((p) => sel(p.g));
-  const real = K.filter((k) => k.r > 0 && imM(k.t3)).reduce((s, k) => s + k.r, 0);
-  const fix = K.filter((k) => k.t3 && k.t3 >= t && k.p > 0 && !(k.r > 0));
-  const ueber = K.filter((k) => k.t3 && k.t3 < t && k.p > 0 && !(k.r > 0));
-  const offen = K.filter((k) => k.p > 0 && !(k.r > 0)).reduce((s, k) => s + k.p, 0);
+  // Realisiert = AzA laut PraeLux (Ist), nur wenn PraeLux nicht da ist: Elite Call "realisiert"
+  const mKey = `${t.slice(5, 7)}.${t.slice(0, 4)}`;
+  const vertr = C.aza?.monate.some((m) => m.m === mKey) ? C.aza.vertraege.filter((v) => v.m === mKey && sel(v.g)) : null;
+  const quelle = vertr ? "PraeLux" : "Elite Call";
+  const imAza = (n: string) => !!vertr && vertr.some((v) => { const a = v.k.toLowerCase(), b = n.toLowerCase().trim(); return !!b && (a.startsWith(b) || b.startsWith(a)); });
+  const real = vertr ? vertr.reduce((s, v) => s + v.bws, 0) : K.filter((k) => k.r > 0 && imM(k.t3)).reduce((s, k) => s + k.r, 0);
+  const fix = K.filter((k) => k.t3 && k.t3 >= t && k.p > 0 && !(k.r > 0) && !imAza(k.n));
+  const ueber = K.filter((k) => k.t3 && k.t3 < t && k.p > 0 && !(k.r > 0) && !imAza(k.n));
+  const offen = K.filter((k) => k.p > 0 && !(k.r > 0) && !imAza(k.n)).reduce((s, k) => s + k.p, 0);
   const fen = fenster(t).map((w, i, alle) => {
     const vor = i ? alle[i - 1].bis : "", l = fix.filter((k) => k.t3 <= w.bis);
     const neu = fix.filter((k) => k.t3 > vor && k.t3 <= w.bis).sort((a, b) => a.t3.localeCompare(b.t3));
     return { ...w, summe: l.reduce((s, k) => s + k.p, 0), n: l.length, neu, plus: neu.reduce((s, k) => s + k.p, 0) };
   });
-  const anz = { t1: K.filter((k) => imM(k.t1)).length, t2: K.filter((k) => imM(k.t2)).length, t3: K.filter((k) => imM(k.t3)).length, abs: K.filter((k) => k.r > 0 && imM(k.t3)).length,
+  const anz = { t1: K.filter((k) => imM(k.t1)).length, t2: K.filter((k) => imM(k.t2)).length, t3: K.filter((k) => imM(k.t3)).length, abs: vertr ? vertr.length : K.filter((k) => k.r > 0 && imM(k.t3)).length,
     ig: P.filter((p) => imM(p.ig)).length, ks: P.filter((p) => imM(p.ks)).length, ee: P.filter((p) => imM(p.ee)).length, onb: P.filter((p) => imM(p.onb)).length, pot: P.length, egv: P.filter((p) => p.egv).length };
   const ziel = Object.entries(C.ziele).filter(([g]) => sel(g)).reduce((s, [, v]) => s + v, 0);
   const eu = (f: (k: Kunde) => boolean, w: (k: Kunde) => number) => K.filter(f).reduce((s, k) => s + w(k), 0);
   const umsatz = { t1: eu((k) => imM(k.t1), (k) => k.p), t2: eu((k) => imM(k.t2), (k) => k.p), t3: eu((k) => imM(k.t3), (k) => k.p), abs: real };
-  return { K, P, real, ueber, offen, fen, anz, umsatz, ziel };
+  return { K, P, real, ueber, offen, fen, anz, umsatz, ziel, quelle, vertr };
 }
 const summe = (l: Akq[]) => l.reduce((s, a) => ({ eoa: s.eoa + a.eoa, an: s.an + a.an, tel: s.tel + a.tel, ter: s.ter + a.ter, t1: s.t1 + a.t1, ig: s.ig + a.ig, h: s.h + a.h }), { eoa: 0, an: 0, tel: 0, ter: 0, t1: 0, ig: 0, h: 0 });
 
@@ -83,7 +88,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     <>
       <div>
         <h1>Cockpit</h1>
-        <p className="sub">{kurz(C.heute)} · Elite Call und Team-App · aktualisiert sich jede Minute</p>
+        <p className="sub">{kurz(C.heute)} · PraeLux, Elite Call und Team-App · aktualisiert sich jede Minute</p>
       </div>
       <nav className="reiter">
         {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
@@ -91,6 +96,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
       <div className="chips">{filter.map((x) => <Link key={x.id} href={href({ f: x.id })} className={`${f === x.id ? "an" : ""} ${x.sum ? "sum" : ""}`}>{x.name}</Link>)}</div>
       {C.appFehler && <div className="warn">{C.appFehler}</div>}
       {C.ecFehler && <div className="warn">{C.ecFehler}</div>}
+      {C.pxFehler && <div className="warn">PraeLux: {C.pxFehler}{C.aza ? " – zeige letzten Stand." : ""}</div>}
     </>
   );
 
@@ -139,7 +145,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         <h3 className="abschnitt">Restbereich</h3>
         <div className="pkraster">{daten.filter((d) => d.g.rest).map(karte)}</div>
         {daten.some((d) => !d.g.rest) && <><h3 className="abschnitt">Eigene Linien</h3><div className="pkraster">{daten.filter((d) => !d.g.rest).map(karte)}</div></>}
-        <p className="sub">Ziele = BWS-Ziele aus Elite Call. Akquise: aktuelle Woche aus der Team-App.</p>
+        <p className="sub">Realisiert = AzA laut PraeLux. Ziele = BWS-Ziele aus Elite Call. Akquise: aktuelle Woche aus der Team-App.</p>
       </div>
     );
   }
@@ -229,7 +235,8 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
       <div className="zwei">
         <div className="karte"><div className="kt"><Icon d={POKAL} />Umsatz vom Ziel</div>
           <div className="lab">Realisiert im {monatName}</div><div className="gross">{eur(R.real)}</div>
-          <div className="notiz">{R.ziel ? `${pct(R.real, R.ziel)} von ${eur(R.ziel)}` : "kein Monatsziel in Elite Call"} · {R.anz.abs} Abschlüsse</div>
+          <div className="notiz">{R.ziel ? `${pct(R.real, R.ziel)} von ${eur(R.ziel)}` : "kein Monatsziel in Elite Call"} · {R.anz.abs} {R.vertr ? "Kundenprozesse" : "Abschlüsse"}</div>
+          <div className="notiz">{R.vertr ? `AzA laut PraeLux · Stand ${new Date(C.aza!.stand).toLocaleString("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })} Uhr` : "laut Elite Call (PraeLux noch nicht verbunden)"}</div>
           <div className="meter"><i style={{ left: 0, width: `${rW}%`, background: "var(--r)" }} /><i style={{ left: `${rW}%`, width: `${fW}%`, background: "rgba(224,68,58,.38)" }} /></div>
           <p className="notiz">rot realisiert · hell fixiert bis Monatsende</p>
           <div className="mini">
@@ -253,10 +260,12 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
           <p className="notiz" style={{ marginTop: 6 }}>T3 mit Datum und Prognose, kumuliert. Hell: neu dazugekommen.</p>
         </div>
       </div>
-      {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Bitte in Elite Call nachtragen.</div>}
+      {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Weder in Elite Call realisiert noch als AzA in PraeLux.</div>}
+      {R.vertr && R.vertr.length > 0 && <div className="karte"><div className="kt"><Icon d={POKAL} />AzA im {monatName} laut PraeLux</div>
+        <div className="zf">{[...R.vertr].sort((a, b) => b.bws - a.bws).map((v, i) => <div key={i} className="zr"><div className="t">{v.d.slice(0, 6)}<small>{v.vp}</small></div><div className="b"><i style={{ width: `${(v.bws / Math.max(1, ...R.vertr!.map((x) => x.bws))) * 100}%` }} /></div><div className="s">{keur(v.bws)}</div><div className="k">{v.k}</div></div>)}</div></div>}
       <div className="zwei">
         <div className="karte"><div className="kt"><Icon d={KAL} />Mandantenprozess im {monatName}</div>
-          <div className="raster">{([["T1", R.anz.t1, R.umsatz.t1, "Prognose"], ["T2", R.anz.t2, R.umsatz.t2, "Prognose"], ["T3", R.anz.t3, R.umsatz.t3, "Prognose"], ["Abschlüsse", R.anz.abs, R.umsatz.abs, "realisiert"]] as const)
+          <div className="raster">{([["T1", R.anz.t1, R.umsatz.t1, "Prognose"], ["T2", R.anz.t2, R.umsatz.t2, "Prognose"], ["T3", R.anz.t3, R.umsatz.t3, "Prognose"], [R.vertr ? "AzA" : "Abschlüsse", R.anz.abs, R.umsatz.abs, R.vertr ? "laut PraeLux" : "realisiert"]] as const)
             .map(([l, v, e, was]) => <div key={l} className="kachel"><div className="lab">{l}</div><div className="gross">{v}</div><div className="mittel" style={{ fontSize: 16, marginTop: 4 }}>{keur(e)}</div><div className="notiz">{was}</div></div>)}</div>
         </div>
         <div className="karte"><div className="kt"><Icon d={LEUTE} />Partnerprozess im {monatName}</div>

@@ -261,8 +261,6 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         </div>
       </div>
       {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Weder in Elite Call realisiert noch als AzA in PraeLux.</div>}
-      {R.vertr && R.vertr.length > 0 && <div className="karte"><div className="kt"><Icon d={POKAL} />AzA im {monatName} laut PraeLux</div>
-        <div className="zf">{[...R.vertr].sort((a, b) => b.bws - a.bws).map((v, i) => <div key={i} className="zr"><div className="t">{v.d.slice(0, 6)}<small>{v.vp}</small></div><div className="b"><i style={{ width: `${(v.bws / Math.max(1, ...R.vertr!.map((x) => x.bws))) * 100}%` }} /></div><div className="s">{keur(v.bws)}</div><div className="k">{v.k}</div></div>)}</div></div>}
       <div className="zwei">
         <div className="karte"><div className="kt"><Icon d={KAL} />Mandantenprozess im {monatName}</div>
           <div className="raster">{([["T1", R.anz.t1, R.umsatz.t1, "Prognose"], ["T2", R.anz.t2, R.umsatz.t2, "Prognose"], ["T3", R.anz.t3, R.umsatz.t3, "Prognose"], [R.vertr ? "AzA" : "Abschlüsse", R.anz.abs, R.umsatz.abs, R.vertr ? "laut PraeLux" : "realisiert"]] as const)

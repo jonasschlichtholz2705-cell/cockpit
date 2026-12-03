@@ -42,14 +42,10 @@ export function wochenStart(t: string) {
 // AzA live aus PraeLux (alle 5 Minuten neu), sonst letzter gespeicherter Stand
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 async function holeAza(db: any, monat: string): Promise<{ aza: Aza | null; fehler: string | null }> {
-  try {
-    const aza = await ladePraelux(monat);
-    speichereAza(db, aza).catch(() => {});
-    return { aza, fehler: null };
-  } catch (e) {
-    const alt = await leseAza(db).catch(() => null);
-    return { aza: alt, fehler: (e as Error).message || String(e) };
-  }
+  const { aza, fehler } = await ladePraelux(monat);
+  if (aza) { speichereAza(db, aza).catch(() => {}); return { aza, fehler: null }; }
+  const alt = await leseAza(db).catch(() => null);
+  return { aza: alt, fehler };
 }
 
 // Ergebnis wird 1 Minute zwischengespeichert: Reiter- und Filterwechsel sind dann sofort da.

@@ -35,10 +35,16 @@ const txt = (x: unknown) => String(x ?? "").trim().slice(0, 120);
 const name = (p?: { first_name?: string; last_name?: string; firstname?: string; lastname?: string } | null) =>
   p ? txt(`${p.first_name ?? p.firstname ?? ""} ${p.last_name ?? p.lastname ?? ""}`) : "";
 
-export async function ladePraelux(monat: string): Promise<Aza> {
+// Fehler werden als Text zurückgegeben: Next.js verschluckt Fehlermeldungen aus "use cache" in Produktion.
+export async function ladePraelux(monat: string): Promise<{ aza: Aza | null; fehler: string | null }> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 300, expire: 3600 });
   cacheTag("praelux");
+  try { return { aza: await lade(monat), fehler: null }; }
+  catch (e) { return { aza: null, fehler: (e as Error).message || String(e) }; }
+}
+
+async function lade(monat: string): Promise<Aza> {
   const benutzer = process.env.PRAELUX_BENUTZER, passwort = process.env.PRAELUX_PASSWORT;
   if (!benutzer || !passwort) throw new Error("PRAELUX_BENUTZER / PRAELUX_PASSWORT fehlen in Vercel");
 

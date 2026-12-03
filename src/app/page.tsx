@@ -9,6 +9,7 @@ import { ladeIch } from "@/lib/ich";
 import { ladeCockpit, wochenStart, type Cockpit, type Akq, type Kunde } from "@/lib/cockpit";
 import "./cockpit.css";
 import { abmelden } from "./login/actions";
+import { Zukunftsrechner } from "./zukunft";
 
 export const metadata: Metadata = { title: "Cockpit" };
 
@@ -74,7 +75,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
   if (!ich) redirect("/login");
   if (ich.rolle !== "admin") return <Karte>Das Cockpit ist nur für Jonas.</Karte>;
   const sp = await searchParams, C = await ladeCockpit(ich.id);
-  const tab = sp.tab ?? "umsatz", per = (["heute", "woche", "monat"].includes(sp.per ?? "") ? sp.per : "woche") as "heute" | "woche" | "monat";
+  const tab = sp.tab ?? "umsatz", per = (["heute", "woche", "monat", "d30"].includes(sp.per ?? "") ? sp.per : "woche") as "heute" | "woche" | "monat" | "d30";
   const filter = [{ id: "alle", name: "Gesamt", sum: true }, { id: "rest", name: "Restbereich", sum: true }, ...C.gruppen.map((g) => ({ ...g, sum: false }))];
   const f = filter.some((x) => x.id === sp.f) ? sp.f! : "alle";
   const istRest = (g: string) => !!C.gruppen.find((x) => x.id === g)?.rest;
@@ -91,7 +92,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         <p className="sub">{kurz(C.heute)} · PraeLux, Elite Call und Team-App · aktualisiert sich jede Minute</p>
       </div>
       <nav className="reiter">
-        {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
+        {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"], ["statistik", "Statistik"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
       </nav>
       <div className="chips">{filter.map((x) => <Link key={x.id} href={href({ f: x.id })} className={`${f === x.id ? "an" : ""} ${x.sum ? "sum" : ""}`}>{x.name}</Link>)}</div>
       {C.appFehler && <div className="warn">{C.appFehler}</div>}
@@ -156,7 +157,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     const mx = Math.max(1, s.eoa);
     return (
       <div className="ck">{kopf}
-        <div className="zeile"><h2>{fName}: {s.eoa.toLocaleString("de-DE")} EOAs {per === "heute" ? "heute" : per === "woche" ? "diese Woche" : "diesen Monat"}</h2>
+        <div className="zeile"><h2>{fName}: {s.eoa.toLocaleString("de-DE")} EOAs {per === "heute" ? "heute" : per === "woche" ? "diese Woche" : per === "d30" ? "in 30 Tagen" : "diesen Monat"}</h2>
           <div className="seg">{[["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"]].map(([k, t]) => <Link key={k} href={href({ per: k })} className={per === k ? "an" : ""}>{t}</Link>)}</div></div>
         <div className="zwei">
           <div className="karte"><div className="kt"><Icon d={PFEIL} />Akquise-Trichter</div><div className="trichter">
@@ -176,6 +177,75 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
             <td>{a.eoa ? <span className={`pill ${a.an / a.eoa >= 0.1 ? "ok" : "schlecht"}`}>{Math.round((a.an / a.eoa) * 100)} %</span> : "–"}</td><td>{a.tel}</td><td>{a.ter}</td><td>{a.t1}</td><td>{a.ig}</td><td>{zahl(a.h)}</td></tr>)}
         </tbody></table></div>
         <p className="sub">Woche ab {kurz(wochenStart(C.heute))}. Standard: 10 % Antworten je EOA, 10 % Telefonate je Antwort.</p>
+      </div>
+    );
+  }
+
+  if (tab === "statistik") {
+    const zr = per === "heute" ? "woche" : per;
+    const ZNAME = { woche: "Woche", monat: "Monat", d30: "30 Tage" } as const;
+    const tageIn = (z: "woche" | "monat" | "d30") => { // Arbeitstage (ohne Sonntag) bis heute
+      const von = z === "woche" ? wochenStart(C.heute) : z === "monat" ? C.heute.slice(0, 8) + "01" : plus(C.heute, -29);
+      let n = 0; for (let d = von; d <= C.heute; d = plus(d, 1)) if (new Date(d + "T12:00:00Z").getUTCDay() !== 0) n++; return Math.max(1, n);
+    };
+    const sum = (l: Akq[]) => l.reduce((s, a) => ({ eoa: s.eoa + a.eoa, an: s.an + a.an, tel: s.tel + a.tel, t1: s.t1 + a.t1, t2: s.t2 + a.t2, t3: s.t3 + a.t3, ig: s.ig + a.ig, owe: s.owe + a.owe, swe: s.swe + a.swe, h: s.h + a.h }),
+      { eoa: 0, an: 0, tel: 0, t1: 0, t2: 0, t3: 0, ig: 0, owe: 0, swe: 0, h: 0 });
+    const q = (a: number, b: number) => (b ? (a / b) * 100 : null);
+    const ps = (v: number | null) => (v === null ? "–" : `${zahl(v)} %`);
+    const kennz = (z: "woche" | "monat" | "d30") => {
+      const l = C.akquise[z].filter((a) => sel(a.g)), s = sum(l), tg = tageIn(z), n = Math.max(1, l.length);
+      return { l, s, tg, n, nt: s.eoa / n / tg, ht: s.h / n / tg, na: q(s.an, s.eoa), at: q(s.tel, s.an) };
+    };
+    const K = kennz(zr), alle = { woche: kennz("woche"), monat: kennz("monat"), d30: kennz("d30") };
+    const STD = [["Nachrichten je Partner/Tag", 100, "nt", ""], ["Akquise-Std. je Partner/Tag", 2, "ht", ""], ["Nachricht → Antwort", 10, "na", " %"], ["Antwort → Telefonat", 10, "at", " %"]] as const;
+    const partner = K.l.map((a) => {
+      const w = { nt: a.eoa / K.tg, ht: a.h / K.tg, na: q(a.an, a.eoa), at: q(a.tel, a.an) };
+      const ok = [w.nt >= 100, w.ht >= 2, (w.na ?? 0) >= 10, (w.at ?? 0) >= 10];
+      return { a, w, ok, n: ok.filter(Boolean).length };
+    }).sort((x, y) => y.n - x.n || y.a.eoa - x.a.eoa);
+    const kette = (st: [string, number][]) => (
+      <div className="kette">{st.map(([n, v], i) => (
+        <span key={n} style={{ display: "contents" }}>
+          {i > 0 && <span className="pf"><b>{ps(q(v, st[i - 1][1]))}</b>→</span>}
+          <span className="st"><b>{v.toLocaleString("de-DE")}</b><span>{n}</span></span>
+        </span>))}</div>
+    );
+    const W = alle.d30, sW = W.s;
+    const ist = { partner: W.l.filter((a) => a.eoa > 0).length || W.n, nachr: Math.round(W.nt * 10) / 10, std: Math.round(W.ht * 100) / 100, tage: 30,
+      antw: Math.round((q(sW.an, sW.eoa) ?? 0) * 100) / 100, tel: Math.round((q(sW.tel, sW.an) ?? 0) * 100) / 100, t1: Math.round((q(sW.t1, sW.tel) ?? 0) * 100) / 100, bwsT1: 25000, storno: 0, satz: 3.56 };
+    const reihen: [string, (k: ReturnType<typeof kennz>) => string][] = [
+      ["Telefonat → T1 (Mandant)", (k) => ps(q(k.s.t1, k.s.tel))], ["T1 → T2", (k) => ps(q(k.s.t2, k.s.t1))], ["T2 → T3", (k) => ps(q(k.s.t3, k.s.t2))],
+      ["Telefonat → IG (Partner)", (k) => ps(q(k.s.ig, k.s.tel))], ["IG → OWE", (k) => ps(q(k.s.owe, k.s.ig))], ["OWE → SWE", (k) => ps(q(k.s.swe, k.s.owe))]];
+    return (
+      <div className="ck">{kopf}
+        <div className="zeile"><h2>{fName}: {partner.filter((p) => p.n === 4).length} von {partner.length} Partnern erfüllen alle 4 Standards</h2>
+          <div className="seg">{(["woche", "monat", "d30"] as const).map((k) => <Link key={k} href={href({ per: k })} className={zr === k ? "an" : ""}>{ZNAME[k]}</Link>)}</div></div>
+        <div className="std4">{STD.map(([l, soll, k, u]) => {
+          const v = K[k] as number | null, gut = v !== null && v >= soll;
+          return (<div key={k} className="kachel"><div className="lab">{l}</div><div className="gross" style={{ color: v === null ? undefined : gut ? "var(--ok)" : "var(--bad)" }}>{v === null ? "–" : zahl(v)}{u}<small>/ {soll}{u}</small></div>
+            <div className="meter" style={{ marginTop: 8 }}><i style={{ left: 0, width: `${Math.min(100, ((v ?? 0) / soll) * 100)}%`, background: gut ? "var(--ok)" : "var(--r)" }} /></div></div>);
+        })}</div>
+        <div className="zwei">
+          <div className="karte"><div className="kt"><Icon d={PFEIL} />Akquise-Trichter · {ZNAME[zr]}</div>
+            {kette([["EOAs", K.s.eoa], ["Antworten", K.s.an], ["Telefonate", K.s.tel]])}
+            <div className="kette-lab">Mandant</div>{kette([["Telefonate", K.s.tel], ["T1", K.s.t1], ["T2", K.s.t2], ["T3", K.s.t3]])}
+            <div className="kette-lab">Partner</div>{kette([["Telefonate", K.s.tel], ["IG", K.s.ig], ["OWE", K.s.owe], ["SWE", K.s.swe]])}
+            <p className="notiz" style={{ marginTop: 10 }}>{K.s.an ? `${Math.round(K.s.eoa / Math.max(1, K.s.t1 + K.s.ig)).toLocaleString("de-DE")} EOAs je T1 oder IG` : ""}</p>
+          </div>
+          <div className="karte"><div className="kt"><Icon d={POKAL} />Team gegen Standard</div>
+            <div className="tab" style={{ border: 0, background: "none" }}><table><thead><tr><th>Kennzahl</th><th>Std.</th><th>Woche</th><th>Monat</th><th>30 T.</th></tr></thead><tbody>
+              {STD.map(([l, soll, k, u]) => <tr key={k}><td>{l}</td><td>{soll}{u}</td>{(["woche", "monat", "d30"] as const).map((z) => { const v = alle[z][k] as number | null; return <td key={z} className={v === null ? "" : v >= soll ? "gut" : "mau"}>{v === null ? "–" : zahl(v) + u}</td>; })}</tr>)}
+              {reihen.map(([l, f]) => <tr key={l}><td>{l}</td><td>–</td>{(["woche", "monat", "d30"] as const).map((z) => <td key={z}>{f(alle[z])}</td>)}</tr>)}
+            </tbody></table></div>
+          </div>
+        </div>
+        <div className="tab"><table><thead><tr><th>Partner</th><th>Erfüllt</th><th>Nachr./Tag (100)</th><th>Std./Tag (2)</th><th>Nachr.→Antw. (10 %)</th><th>Antw.→Tel. (10 %)</th><th>T1</th><th>IG</th></tr></thead><tbody>
+          {partner.map(({ a, w, ok, n }) => <tr key={a.id}><td>{a.n}</td><td><span className={`pill ${n === 4 ? "ok" : n >= 2 ? "neutral" : "schlecht"}`}>{n}/4</span></td>
+            <td className={ok[0] ? "gut" : "mau"}>{zahl(w.nt)}</td><td className={ok[1] ? "gut" : "mau"}>{zahl(w.ht)}</td><td className={ok[2] ? "gut" : "mau"}>{ps(w.na)}</td><td className={ok[3] ? "gut" : "mau"}>{ps(w.at)}</td><td>{a.t1}</td><td>{a.ig}</td></tr>)}
+          <tr><td><b>Ø Team ({K.l.length})</b></td><td></td><td>{zahl(K.nt)}</td><td>{zahl(K.ht)}</td><td>{ps(K.na)}</td><td>{ps(K.at)}</td><td>{K.s.t1}</td><td>{K.s.ig}</td></tr>
+        </tbody></table></div>
+        <p className="sub">Aus der Team-App. Je Tag = geteilt durch {K.tg} Arbeitstage ({ZNAME[zr]}, ohne Sonntage). Telefonat = Telefonat/Treffen terminiert.</p>
+        <Zukunftsrechner key={`${f}-${C.heute}`} ist={ist} />
       </div>
     );
   }

@@ -83,7 +83,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     <>
       <div>
         <h1>Cockpit</h1>
-        <p className="sub">{kurz(C.heute)} · Elite Call und Team-App live · Seite neu laden aktualisiert</p>
+        <p className="sub">{kurz(C.heute)} · Elite Call und Team-App · aktualisiert sich jede Minute</p>
       </div>
       <nav className="reiter">
         {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}

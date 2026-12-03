@@ -1,4 +1,5 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import { createClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { bereiche } from "@/lib/bereiche";
@@ -34,12 +35,22 @@ export function wochenStart(t: string) {
   d.setUTCDate(d.getUTCDate() - w); return d.toISOString().slice(0, 10);
 }
 
+// Ergebnis wird 1 Minute zwischengespeichert: Reiter- und Filterwechsel sind dann sofort da.
 export async function ladeCockpit(ichId: string): Promise<Cockpit> {
+  "use cache";
+  cacheLife({ stale: 60, revalidate: 60, expire: 600 });
   const db = createAdminClient();
   const heute = heuteBerlin(), monat = heute.slice(0, 7);
+  const start = { heute, woche: wochenStart(heute), monat: monat + "-01" };
+  const vonTag = start.woche < start.monat ? start.woche : start.monat;
+  const ec = ECKEY() ? createClient(ECURL(), ECKEY()!, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 
-  // --- Team-App: Struktur unter Jonas und direkte Ebene ---
-  const { data: pl, error: pe } = await db.from("partner").select("id, name, fk_id, position, fuehrungskraft, aktiv, archiviert_am");
+  // Alles, was nicht voneinander abhängt, gleichzeitig laden
+  const [{ data: pl, error: pe }, { data: ein }, ecTeam] = await Promise.all([
+    db.from("partner").select("id, name, fk_id, position, fuehrungskraft, aktiv, archiviert_am"),
+    db.from("eintrag").select("partner_id, datum, eoa, antworten, telefonat_terminiert, t0, t1, ig, akquise_h").gte("datum", vonTag).lte("datum", heute),
+    ec ? ec.from("team").select("id, name, fk") : Promise.resolve(null),
+  ]);
   const appFehler = pe ? `Team-App-Daten nicht lesbar (SUPABASE_SECRET_KEY prüfen – muss der Secret Key aus dem Team-App-Projekt sein): ${pe.message}` : null;
   const partner = (pl ?? []).filter((p) => !p.archiviert_am);
   const von = new Map(partner.map((p) => [p.id, p]));
@@ -67,11 +78,6 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   const gruppeVonName = (name: string) => { for (const teil of String(name).split(/[\/,+&]/)) { const p = finde(teil); if (p) return direkt(p.id) ?? "ich"; } return null; };
 
   // --- Akquise (Team-App, Tabelle eintrag) ---
-  const start = { heute, woche: wochenStart(heute), monat: monat + "-01" };
-  const vonTag = start.woche < start.monat ? start.woche : start.monat;
-  const { data: ein } = await db.from("eintrag")
-    .select("partner_id, datum, eoa, antworten, telefonat_terminiert, t0, t1, ig, akquise_h")
-    .gte("datum", vonTag).lte("datum", heute);
   const akquise = { heute: [] as Akq[], woche: [] as Akq[], monat: [] as Akq[] };
   for (const z of ["heute", "woche", "monat"] as const) {
     const m = new Map<string, Akq>();
@@ -86,10 +92,9 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   // --- Elite Call (nur lesend, mit eigenem Schlüssel) ---
   const kunden: Kunde[] = [], pot: Pot[] = [], ziele: Record<string, number> = {};
   let ecFehler: string | null = null;
-  if (!ECKEY()) ecFehler = "ELITE_CALL_SECRET_KEY fehlt in Vercel – Termine und Umsatz aus Elite Call werden noch nicht geladen.";
+  if (!ec || !ecTeam) ecFehler = "ELITE_CALL_SECRET_KEY fehlt in Vercel – Termine und Umsatz aus Elite Call werden noch nicht geladen.";
   else try {
-    const ec = createClient(ECURL(), ECKEY()!, { auth: { persistSession: false, autoRefreshToken: false } });
-    const { data: team, error: te } = await ec.from("team").select("id, name, fk");
+    const { data: team, error: te } = ecTeam;
     if (te) throw te;
     const ich = (team ?? []).find((t) => norm(t.name) === norm(von.get(ichId)?.name ?? "jonas schlichtholz"));
     if (!ich) throw new Error("In Elite Call gibt es keinen Eintrag mit deinem Namen.");
@@ -98,7 +103,10 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
     const name = new Map((team ?? []).map((t) => [t.id, t.name as string]));
     const gruppeFuer = (fk: string, tipp: string) => fk === ich.id ? (gruppeVonName(tipp) ?? "ich") : (gruppeVonName(name.get(fk) ?? "") ?? gruppeVonName(tipp) ?? "ich");
     const ids = [...baum];
-    const { data: docs, error: de } = await ec.from("docs").select("collection, fk, data").in("collection", ["um", "vp"]).in("fk", ids);
+    const [{ data: docs, error: de }, { data: goals }] = await Promise.all([
+      ec.from("docs").select("collection, fk, data").in("collection", ["um", "vp"]).in("fk", ids),
+      ec.from("goals").select("member, months").in("member", ids),
+    ]);
     if (de) throw de;
     for (const d of docs ?? []) {
       const x = (d.data ?? {}) as Record<string, unknown>; const fk = name.get(d.fk) ?? ""; const tg = String(x.bereich ?? "");
@@ -106,7 +114,6 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
       if (d.collection === "um") kunden.push({ fk, n: String(x.name), tg, t1: datum(x.t1), t2: datum(x.t2), t3: datum(x.t3), p: betrag(x.prognose), r: betrag(x.realisiert), g: gruppeFuer(d.fk, tg) });
       else pot.push({ fk, n: String(x.name), tg, ig: datum(x.kg), ks: datum(x.ks), ee: datum(x.ee), onb: datum(x.onb), egv: !!x.egv, g: gruppeFuer(d.fk, tg) });
     }
-    const { data: goals } = await ec.from("goals").select("member, months").in("member", ids);
     for (const z of goals ?? []) {
       const b = betrag((z.months as Record<string, Record<string, unknown>> | null)?.[monat]?.bwsZiel); if (!b) continue;
       const g = z.member === ich.id ? "ich" : (gruppeVonName(name.get(z.member) ?? "") ?? "ich");

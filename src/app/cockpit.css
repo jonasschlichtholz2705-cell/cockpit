@@ -82,3 +82,14 @@
 .ck .pk-reihen div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:6px}
 .ck .pk-reihen span{color:var(--muted)}
 .ck .pk-reihen b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.ck .tag{padding:14px 18px}
+.ck .tag-kopf{display:flex;align-items:baseline;gap:8px;margin-bottom:8px}
+.ck .tag-kopf b{font-size:16px}
+.ck .tag-kopf span{color:var(--muted);font-size:13px}
+.ck .tag-kopf em{margin-left:auto;font-style:normal;color:var(--muted);font-size:12.5px}
+.ck .tg-zeile{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.ck .tg-namen b{font-weight:600;font-size:14px;line-height:1.35}
+.ck .tg-namen small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.ck .tg-eur{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ck .typ.partner{background:rgba(255,255,255,.08);color:#d7d9e0}
+.ck .typ{margin-top:1px}

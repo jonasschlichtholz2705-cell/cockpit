@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Skelett } from "@/components/skelett";
 import { Karte } from "@/components/liga";
@@ -50,7 +51,12 @@ const KAL = "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4";
 const LEUTE = "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7";
 const PFEIL = "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z";
 
+const PFLICHT = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"] as const;
+
 async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
+  await connection();
+  const fehlt = PFLICHT.filter((k) => !process.env[k]);
+  if (fehlt.length) return <Karte>In Vercel fehlen noch Umgebungsvariablen: <b>{fehlt.join(", ")}</b>. Eintragen und neu deployen.</Karte>;
   const { ich } = await ladeIch();
   if (!ich) return null;
   if (ich.rolle !== "admin") return <Karte>Das Cockpit ist nur für Jonas.</Karte>;

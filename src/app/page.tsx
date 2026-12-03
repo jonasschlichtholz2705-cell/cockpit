@@ -95,24 +95,51 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
   );
 
   if (tab === "ebene") {
-    const zeile = (name: string, s: (g: string) => boolean, kl: string, mitZiel: boolean) => {
-      const r = rechne(C, s), a = summe(C.akquise.woche.filter((x) => s(x.g))), w7 = r.fen[3], me = r.fen[6];
-      return <tr key={name} className={kl}><td>{name}</td><td>{eur(r.real)}</td><td>{mitZiel && r.ziel ? pct(r.real, r.ziel) : "–"}</td><td>{eur(w7.summe)}</td><td>{eur(me.summe)}</td><td>{eur(r.offen)}</td>
-        <td>{r.anz.t1} / {r.anz.t2} / {r.anz.t3}</td><td>{r.anz.ig}</td><td>{r.anz.ks}</td><td>{r.anz.ee} / {r.anz.onb}</td><td>{r.anz.pot}</td><td>{a.eoa.toLocaleString("de-DE")}</td><td>{a.tel}</td></tr>;
+    const fx = (r: ReturnType<typeof rechne>, id: string) => r.fen.find((x) => x.id === id)!.summe;
+    const daten = C.gruppen.map((g) => {
+      const r = rechne(C, (x) => x === g.id), a = summe(C.akquise.woche.filter((x) => x.g === g.id));
+      return { g, r, a, fm: fx(r, "me"), f7: fx(r, "7") };
+    }).sort((x, y) => y.r.real + y.fm - (x.r.real + x.fm) || y.r.offen - x.r.offen);
+    const mx = Math.max(1, ...daten.map((d) => d.r.real + d.fm));
+    const block = (name: string, s: (g: string) => boolean, hervor = false) => {
+      const r = rechne(C, s), fm = fx(r, "me");
+      return (
+        <div className={`kachel ${hervor ? "hervor" : ""}`}><div className="lab">{name}</div><div className="gross">{keur(r.real + fm)}</div>
+          <div className="notiz">{eur(r.real)} realisiert · {eur(fm)} fixiert{r.ziel ? ` · ${pct(r.real + fm, r.ziel)} vom Ziel` : ""}</div></div>
+      );
     };
-    const rest = rechne(C, istRest);
+    const karte = ({ g, r, a, fm, f7 }: (typeof daten)[number]) => {
+      const leer = !r.real && !fm && !r.offen && !a.eoa && !r.anz.pot;
+      return (
+        <div key={g.id} className={`karte pk ${leer ? "leer" : ""}`}>
+          <div className="pk-kopf"><b>{g.id === "ich" ? "Ich (eigene Prozesse)" : g.name}</b><span className={`pill ${g.rest ? "ok" : "neutral"}`}>{g.rest ? "Restbereich" : "eigene Linie"}</span></div>
+          <div className="pk-zahlen">
+            <div><div className="lab">Realisiert</div><div className="mittel">{keur(r.real)}</div></div>
+            <div><div className="lab">Fixiert Monat</div><div className="mittel">{keur(fm)}</div><div className="notiz">davon 7 Tage {keur(f7)}</div></div>
+            <div><div className="lab">Offene Prognose</div><div className="mittel">{keur(r.offen)}</div></div>
+          </div>
+          <div className="meter"><i style={{ left: 0, width: `${(r.real / mx) * 100}%`, background: "var(--r)" }} /><i style={{ left: `${(r.real / mx) * 100}%`, width: `${(fm / mx) * 100}%`, background: "rgba(224,68,58,.4)" }} /></div>
+          <div className="pk-reihen">
+            <div><span>Mandanten</span><b>T1 {r.anz.t1} · T2 {r.anz.t2} · T3 {r.anz.t3}</b></div>
+            <div><span>Partner</span><b>IG {r.anz.ig} · KS {r.anz.ks} · EE {r.anz.ee} · ONB {r.anz.onb} · Pot. {r.anz.pot}</b></div>
+            <div><span>Akquise Woche</span><b>{a.eoa.toLocaleString("de-DE")} EOAs · {a.tel} Tel.</b></div>
+          </div>
+        </div>
+      );
+    };
     return (
       <div className="ck">{kopf}
-        <h2>Restbereich: {eur(rest.real)} realisiert, {eur(rest.fen[6].summe)} fixiert</h2>
-        <p className="sub">Restbereich = du und alle direkten Partner ohne eigenen Seniorberater-Bereich, jeweils mit allem darunter.</p>
-        <div className="tab"><table><thead><tr><th>Bereich</th><th>Realisiert</th><th>vom Ziel</th><th>Fix 7 T.</th><th>Fix Monat</th><th>Prognose</th><th>T1/T2/T3</th><th>IG</th><th>KS</th><th>EE/ONB</th><th>Potenz.</th><th>EOAs W.</th><th>Tel. W.</th></tr></thead>
-          <tbody>
-            {C.gruppen.filter((g) => g.rest).map((g) => zeile(g.name, (x) => x === g.id, "einzug", true))}
-            {zeile("Restbereich", istRest, "summe", true)}
-            {C.gruppen.filter((g) => !g.rest).map((g) => zeile(`${g.name} (Linie)`, (x) => x === g.id, "", true))}
-            {zeile("Gesamt", () => true, "gesamt", true)}
-          </tbody></table></div>
-        <p className="sub">Ziele = BWS-Ziele aus den Elite-Call-Monatszielen. Akquise-Spalten: aktuelle Woche aus der Team-App.</p>
+        <h2>Direkte Ebene im {monatName}</h2>
+        <div className="raster drei">
+          {block("Restbereich", istRest, true)}
+          {block("Eigene Linien", (x) => !istRest(x))}
+          {block("Gesamt", () => true)}
+        </div>
+        <p className="sub">Große Zahl = realisiert plus fest terminierte T3 bis Monatsende. Balken: rot realisiert, hell fixiert.</p>
+        <h3 className="abschnitt">Restbereich</h3>
+        <div className="pkraster">{daten.filter((d) => d.g.rest).map(karte)}</div>
+        {daten.some((d) => !d.g.rest) && <><h3 className="abschnitt">Eigene Linien</h3><div className="pkraster">{daten.filter((d) => !d.g.rest).map(karte)}</div></>}
+        <p className="sub">Ziele = BWS-Ziele aus Elite Call. Akquise: aktuelle Woche aus der Team-App.</p>
       </div>
     );
   }

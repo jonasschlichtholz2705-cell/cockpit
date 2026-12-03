@@ -69,3 +69,16 @@
 .ck .zr .k{grid-column:2/4;display:flex;flex-wrap:wrap;gap:6px}
 .ck .zr .k span{background:var(--rs);color:#ffb3ab;border-radius:6px;padding:2px 8px;font-size:12.5px}
 @media(max-width:480px){.ck .zr{grid-template-columns:92px minmax(0,1fr) 92px;gap:6px 10px}.ck .zr .k{grid-column:1/4}}
+.ck .raster.drei{grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+.ck .kachel.hervor{background:var(--rs);border-color:rgba(224,68,58,.35)}
+.ck h3.abschnitt{font-size:15px;font-weight:600;color:var(--muted);margin:8px 0 -4px;text-transform:none}
+.ck .pkraster{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
+.ck .pk.leer{opacity:.55}
+.ck .pk-kopf{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.ck .pk-kopf b{font-size:16px}
+.ck .pk-zahlen{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.ck .pk-zahlen .mittel{font-size:17px;margin-top:3px}
+.ck .pk-reihen{display:grid;gap:6px;margin-top:12px;font-size:13.5px}
+.ck .pk-reihen div{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:6px}
+.ck .pk-reihen span{color:var(--muted)}
+.ck .pk-reihen b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}

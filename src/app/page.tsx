@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
+import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Skelett } from "@/components/skelett";
 import { Karte } from "@/components/liga";
@@ -58,7 +59,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
   const fehlt = PFLICHT.filter((k) => !process.env[k]);
   if (fehlt.length) return <Karte>In Vercel fehlen noch Umgebungsvariablen: <b>{fehlt.join(", ")}</b>. Eintragen und neu deployen.</Karte>;
   const { ich } = await ladeIch();
-  if (!ich) return null;
+  if (!ich) redirect("/login");
   if (ich.rolle !== "admin") return <Karte>Das Cockpit ist nur für Jonas.</Karte>;
   const sp = await searchParams, C = await ladeCockpit(ich.id);
   const tab = sp.tab ?? "umsatz", per = (["heute", "woche", "monat"].includes(sp.per ?? "") ? sp.per : "woche") as "heute" | "woche" | "monat";

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { Skelett } from "@/components/skelett";
 import { Karte } from "@/components/liga";
 import { ladeIch } from "@/lib/ich";
-import { ladeCockpit, wochenStart, type Cockpit, type Akq } from "@/lib/cockpit";
+import { ladeCockpit, wochenStart, type Cockpit, type Akq, type Kunde } from "@/lib/cockpit";
 import "./cockpit.css";
 import { abmelden } from "./login/actions";
 
@@ -28,7 +28,8 @@ function fenster(t: string) {
   let mo = plus(t, 1); while (new Date(mo + "T12:00:00Z").getUTCDay() !== 1) mo = plus(mo, 1);
   const f15 = +t.slice(8, 10) <= 15 ? t.slice(0, 8) + "15" : new Date(Date.UTC(y, m, 15)).toISOString().slice(0, 10);
   return [{ id: "0", name: "Heute", bis: t }, { id: "1", name: "1 Tag", bis: plus(t, 1) }, { id: "3", name: "3 Tage", bis: plus(t, 3) }, { id: "7", name: "7 Tage", bis: plus(t, 7) },
-    { id: "mo", name: "Bis Montag", bis: mo }, { id: "15", name: "Bis 15.", bis: f15 }, { id: "me", name: "Bis Monatsende", bis: ende }];
+    { id: "mo", name: "Bis Montag", bis: mo }, { id: "15", name: "Bis 15.", bis: f15 }, { id: "me", name: "Bis Monatsende", bis: ende }]
+    .sort((a, b) => a.bis.localeCompare(b.bis)); // chronologisch, damit die Liste von oben nach unten wächst
 }
 
 function rechne(C: Cockpit, sel: (g: string) => boolean) {
@@ -38,11 +39,17 @@ function rechne(C: Cockpit, sel: (g: string) => boolean) {
   const fix = K.filter((k) => k.t3 && k.t3 >= t && k.p > 0 && !(k.r > 0));
   const ueber = K.filter((k) => k.t3 && k.t3 < t && k.p > 0 && !(k.r > 0));
   const offen = K.filter((k) => k.p > 0 && !(k.r > 0)).reduce((s, k) => s + k.p, 0);
-  const fen = fenster(t).map((w) => { const l = fix.filter((k) => k.t3 <= w.bis); return { ...w, summe: l.reduce((s, k) => s + k.p, 0), n: l.length }; });
+  const fen = fenster(t).map((w, i, alle) => {
+    const vor = i ? alle[i - 1].bis : "", l = fix.filter((k) => k.t3 <= w.bis);
+    const neu = fix.filter((k) => k.t3 > vor && k.t3 <= w.bis).sort((a, b) => a.t3.localeCompare(b.t3));
+    return { ...w, summe: l.reduce((s, k) => s + k.p, 0), n: l.length, neu, plus: neu.reduce((s, k) => s + k.p, 0) };
+  });
   const anz = { t1: K.filter((k) => imM(k.t1)).length, t2: K.filter((k) => imM(k.t2)).length, t3: K.filter((k) => imM(k.t3)).length, abs: K.filter((k) => k.r > 0 && imM(k.t3)).length,
     ig: P.filter((p) => imM(p.ig)).length, ks: P.filter((p) => imM(p.ks)).length, ee: P.filter((p) => imM(p.ee)).length, onb: P.filter((p) => imM(p.onb)).length, pot: P.length, egv: P.filter((p) => p.egv).length };
   const ziel = Object.entries(C.ziele).filter(([g]) => sel(g)).reduce((s, [, v]) => s + v, 0);
-  return { K, P, real, ueber, offen, fen, anz, ziel };
+  const eu = (f: (k: Kunde) => boolean, w: (k: Kunde) => number) => K.filter(f).reduce((s, k) => s + w(k), 0);
+  const umsatz = { t1: eu((k) => imM(k.t1), (k) => k.p), t2: eu((k) => imM(k.t2), (k) => k.p), t3: eu((k) => imM(k.t3), (k) => k.p), abs: real };
+  return { K, P, real, ueber, offen, fen, anz, umsatz, ziel };
 }
 const summe = (l: Akq[]) => l.reduce((s, a) => ({ eoa: s.eoa + a.eoa, an: s.an + a.an, tel: s.tel + a.tel, ter: s.ter + a.ter, t1: s.t1 + a.t1, ig: s.ig + a.ig, h: s.h + a.h }), { eoa: 0, an: 0, tel: 0, ter: 0, t1: 0, ig: 0, h: 0 });
 
@@ -141,7 +148,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
   }
 
   if (tab === "termine") {
-    const fen = fenster(C.heute), w = fen.find((x) => x.id === sp.win) ?? fen[3];
+    const fen = fenster(C.heute), w = fen.find((x) => x.id === sp.win) ?? fen.find((x) => x.id === "7")!;
     const ev: { d: string; ty: string; n: string; fk: string; tg: string; p: number }[] = [];
     for (const k of R.K) for (const [ty, d] of [["T1", k.t1], ["T2", k.t2], ["T3", k.t3]] as const) if (d && d >= C.heute && d <= w.bis) ev.push({ d, ty, n: k.n, fk: k.fk, tg: k.tg, p: ty === "T3" && !(k.r > 0) ? k.p : 0 });
     for (const p of R.P) for (const [ty, d] of [["IG", p.ig], ["KS", p.ks], ["EE", p.ee], ["ONB", p.onb]] as const) if (d && d >= C.heute && d <= w.bis) ev.push({ d, ty, n: p.n, fk: p.fk, tg: p.tg, p: 0 });
@@ -160,7 +167,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     );
   }
 
-  const me = R.fen[6], mx = Math.max(1, ...R.fen.map((x) => x.summe));
+  const me = R.fen.find((x) => x.id === "me")!, mx = Math.max(1, ...R.fen.map((x) => x.summe));
   const rW = R.ziel ? Math.min(100, (R.real / R.ziel) * 100) : 0, fW = R.ziel ? Math.min(100 - rW, (me.summe / R.ziel) * 100) : 0;
   return (
     <div className="ck">{kopf}
@@ -177,14 +184,29 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
           </div>
         </div>
         <div className="karte"><div className="kt"><Icon d={KAL} />Fixierter Umsatz · T3 mit Datum und Prognose, kumuliert ab heute</div>
-          <div className="fenster">{R.fen.map((w) => (
-            <div key={w.id} className="kachel"><div className="lab">{w.name}</div><div className="saeule"><i style={{ height: `${(w.summe / mx) * 100}%` }} /></div>
-              <div style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{keur(w.summe)}</div><div className="notiz">{w.n} T3 · bis {kurz(w.bis)}</div></div>))}</div>
+          <div className="zf">{R.fen.map((w) => {
+            const alt = w.summe - w.plus;
+            return (
+              <div key={w.id} className={`zr ${w.plus ? "" : "leer"}`}>
+                <div className="t">{w.name}<small>bis {wt(w.bis)} {kurz(w.bis)}</small></div>
+                <div className="b"><i style={{ width: `${(alt / mx) * 100}%` }} /><i className="neu" style={{ left: `${(alt / mx) * 100}%`, width: `${(w.plus / mx) * 100}%` }} /></div>
+                <div className="s">{keur(w.summe)}<small>{w.plus ? `+${keur(w.plus)} neu` : "nichts Neues"}</small></div>
+                {w.neu.length > 0 && <div className="k">{w.neu.map((k) => <span key={k.n + k.t3}>{k.n} · {kurz(k.t3)} · {keur(k.p)}{k.fk ? ` · ${k.fk}` : ""}</span>)}</div>}
+              </div>
+            );
+          })}</div>
+          <p className="notiz" style={{ marginTop: 8 }}>Kumuliert ab heute. Heller Teil: neu in diesem Zeitraum dazugekommen.</p>
       </div>
       {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Bitte in Elite Call nachtragen.</div>}
-      <div className="karte"><div className="kt"><Icon d={LEUTE} />Termine und Partnerprozess im {monatName}</div>
-        <div className="raster">{([["T1", R.anz.t1], ["T2", R.anz.t2], ["T3", R.anz.t3], ["Abschlüsse", R.anz.abs], ["IG", R.anz.ig], ["KS", R.anz.ks], ["EE", R.anz.ee], ["ONB", R.anz.onb], ["Potenziale gesamt", R.anz.pot], ["EGV gesamt", R.anz.egv]] as const)
-          .map(([l, v]) => <div key={l} className="kachel"><div className="lab">{l}</div><div className="gross">{v}</div></div>)}</div>
+      <div className="zwei">
+        <div className="karte"><div className="kt"><Icon d={KAL} />Mandantenprozess im {monatName}</div>
+          <div className="raster">{([["T1", R.anz.t1, R.umsatz.t1, "Prognose"], ["T2", R.anz.t2, R.umsatz.t2, "Prognose"], ["T3", R.anz.t3, R.umsatz.t3, "Prognose"], ["Abschlüsse", R.anz.abs, R.umsatz.abs, "realisiert"]] as const)
+            .map(([l, v, e, was]) => <div key={l} className="kachel"><div className="lab">{l}</div><div className="gross">{v}</div><div className="mittel" style={{ fontSize: 16, marginTop: 4 }}>{keur(e)}</div><div className="notiz">{was}</div></div>)}</div>
+        </div>
+        <div className="karte"><div className="kt"><Icon d={LEUTE} />Partnerprozess im {monatName}</div>
+          <div className="raster">{([["IG", R.anz.ig], ["KS", R.anz.ks], ["EE", R.anz.ee], ["ONB", R.anz.onb], ["Potenziale gesamt", R.anz.pot], ["EGV gesamt", R.anz.egv]] as const)
+            .map(([l, v]) => <div key={l} className="kachel"><div className="lab">{l}</div><div className="gross">{v}</div></div>)}</div>
+        </div>
       </div>
     </div>
   );

@@ -75,7 +75,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
   if (!ich) redirect("/login");
   if (ich.rolle !== "admin") return <Karte>Das Cockpit ist nur für Jonas.</Karte>;
   const sp = await searchParams, C = await ladeCockpit(ich.id);
-  const tab = sp.tab ?? "umsatz", per = (["heute", "woche", "monat", "d30"].includes(sp.per ?? "") ? sp.per : "woche") as "heute" | "woche" | "monat" | "d30";
+  const tab = sp.tab ?? "umsatz", per = (["heute", "gestern", "woche", "monat", "d30"].includes(sp.per ?? "") ? sp.per : "woche") as "heute" | "gestern" | "woche" | "monat" | "d30";
   const filter = [{ id: "alle", name: "Gesamt", sum: true }, { id: "rest", name: "Restbereich", sum: true }, ...C.gruppen.map((g) => ({ ...g, sum: false }))];
   const f = filter.some((x) => x.id === sp.f) ? sp.f! : "alle";
   const istRest = (g: string) => !!C.gruppen.find((x) => x.id === g)?.rest;
@@ -157,8 +157,8 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     const mx = Math.max(1, s.eoa);
     return (
       <div className="ck">{kopf}
-        <div className="zeile"><h2>{fName}: {s.eoa.toLocaleString("de-DE")} EOAs {per === "heute" ? "heute" : per === "woche" ? "diese Woche" : per === "d30" ? "in 30 Tagen" : "diesen Monat"}</h2>
-          <div className="seg">{[["heute", "Heute"], ["woche", "Woche"], ["monat", "Monat"]].map(([k, t]) => <Link key={k} href={href({ per: k })} className={per === k ? "an" : ""}>{t}</Link>)}</div></div>
+        <div className="zeile"><h2>{fName}: {s.eoa.toLocaleString("de-DE")} EOAs {per === "heute" ? "heute" : per === "gestern" ? "gestern" : per === "woche" ? "diese Woche" : per === "d30" ? "in 30 Tagen" : "diesen Monat"}</h2>
+          <div className="seg">{[["heute", "Heute"], ["gestern", "Gestern"], ["woche", "Woche"], ["monat", "Monat"]].map(([k, t]) => <Link key={k} href={href({ per: k })} className={per === k ? "an" : ""}>{t}</Link>)}</div></div>
         <div className="zwei">
           <div className="karte"><div className="kt"><Icon d={PFEIL} />Akquise-Trichter</div><div className="trichter">
             {stufen.map(([n, v, vor, std]) => { const q = vor ? (v / vor) * 100 : null; return (
@@ -182,7 +182,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
   }
 
   if (tab === "statistik") {
-    const zr = per === "heute" ? "woche" : per;
+    const zr = per === "heute" || per === "gestern" ? "woche" : per;
     const ZNAME = { woche: "Woche", monat: "Monat", d30: "30 Tage" } as const;
     const tageIn = (z: "woche" | "monat" | "d30") => { // Arbeitstage (ohne Sonntag) bis heute
       const von = z === "woche" ? wochenStart(C.heute) : z === "monat" ? C.heute.slice(0, 8) + "01" : plus(C.heute, -29);

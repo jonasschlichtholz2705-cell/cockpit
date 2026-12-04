@@ -13,7 +13,7 @@ import { heuteBerlin } from "@/lib/datum";
 export type Kunde = { fk: string; n: string; tg: string; t1: string; t2: string; t3: string; p: number; r: number; g: string };
 export type Pot = { fk: string; n: string; tg: string; ig: string; ks: string; ee: string; onb: string; egv: boolean; g: string };
 export type Akq = { id: string; n: string; g: string; eoa: number; an: number; tel: number; ter: number; t1: number; t2: number; t3: number; ig: number; owe: number; swe: number; h: number };
-export type Zeitraum = "heute" | "woche" | "monat" | "d30";
+export type Zeitraum = "heute" | "gestern" | "woche" | "monat" | "d30";
 export type Gruppe = { id: string; name: string; rest: boolean };
 export type Cockpit = {
   heute: string;
@@ -57,8 +57,9 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   const db = createAdminClient();
   const heute = heuteBerlin(), monat = heute.slice(0, 7);
   const d30 = new Date(heute + "T12:00:00Z"); d30.setUTCDate(d30.getUTCDate() - 29);
-  const start = { heute, woche: wochenStart(heute), monat: monat + "-01", d30: d30.toISOString().slice(0, 10) };
-  const vonTag = [start.woche, start.monat, start.d30].sort()[0];
+  const gestern = (() => { const d = new Date(heute + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+  const start = { heute, gestern, woche: wochenStart(heute), monat: monat + "-01", d30: d30.toISOString().slice(0, 10) };
+  const vonTag = [start.gestern, start.woche, start.monat, start.d30].sort()[0];
   const ec = ECKEY() ? createClient(ECURL(), ECKEY()!, { auth: { persistSession: false, autoRefreshToken: false } }) : null;
 
   // Alles, was nicht voneinander abhängt, gleichzeitig laden
@@ -96,12 +97,12 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   const gruppeVonName = (name: string) => { for (const teil of String(name).split(/[\/,+&]/)) { const p = finde(teil); if (p) return direkt(p.id) ?? "ich"; } return null; };
 
   // --- Akquise (Team-App, Tabelle eintrag) ---
-  const akquise = { heute: [] as Akq[], woche: [] as Akq[], monat: [] as Akq[], d30: [] as Akq[] };
-  for (const z of ["heute", "woche", "monat", "d30"] as const) {
+  const akquise = { heute: [] as Akq[], gestern: [] as Akq[], woche: [] as Akq[], monat: [] as Akq[], d30: [] as Akq[] };
+  for (const z of ["heute", "gestern", "woche", "monat", "d30"] as const) {
     const m = new Map<string, Akq>();
     for (const p of unter.filter((p) => p.aktiv)) m.set(p.id, { id: p.id, n: p.id === ichId ? "Ich" : p.name, g: direkt(p.id) ?? "ich", eoa: 0, an: 0, tel: 0, ter: 0, t1: 0, t2: 0, t3: 0, ig: 0, owe: 0, swe: 0, h: 0 });
     for (const e of ein ?? []) {
-      if (e.datum < start[z]) continue; const a = m.get(e.partner_id); if (!a) continue;
+      if (e.datum < start[z] || (z === "gestern" && e.datum !== gestern)) continue; const a = m.get(e.partner_id); if (!a) continue;
       a.eoa += e.eoa; a.an += e.antworten; a.tel += e.telefonat_terminiert; a.ter += e.t0; a.t1 += e.t1; a.t2 += e.t2; a.t3 += e.t3; a.ig += e.ig; a.owe += e.owe; a.swe += e.swe; a.h += Number(e.akquise_h);
     }
     akquise[z] = [...m.values()];

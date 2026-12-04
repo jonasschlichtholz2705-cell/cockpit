@@ -14,6 +14,7 @@ export type Kunde = { fk: string; n: string; tg: string; t1: string; t2: string;
 export type Pot = { fk: string; n: string; tg: string; ig: string; ks: string; ee: string; onb: string; egv: boolean; g: string };
 export type Akq = { id: string; n: string; g: string; eoa: number; an: number; tel: number; ter: number; t1: number; t2: number; t3: number; ig: number; owe: number; swe: number; h: number };
 export type Zeitraum = "heute" | "gestern" | "woche" | "monat" | "d30";
+export type Tag = { d: string; g: string; eoa: number; h: number; ter: number; t1: number; ig: number }; // Akquise je Tag und Linie
 export type Gruppe = { id: string; name: string; rest: boolean };
 export type Cockpit = {
   heute: string;
@@ -22,6 +23,7 @@ export type Cockpit = {
   pot: Pot[];
   ziele: Record<string, number>; // Gruppe → BWS-Ziel des Monats
   akquise: Record<Zeitraum, Akq[]>;
+  tage: Tag[]; // letzte 30 Tage
   ecFehler: string | null;
   pxFehler: string | null;
   appFehler: string | null;
@@ -107,6 +109,13 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
     }
     akquise[z] = [...m.values()];
   }
+  const tagMap = new Map<string, Tag>();
+  for (const e of ein ?? []) {
+    if (e.datum < start.d30) continue; const g = direkt(e.partner_id); if (g === null) continue;
+    const k = e.datum + "|" + g, t = tagMap.get(k) ?? { d: e.datum, g, eoa: 0, h: 0, ter: 0, t1: 0, ig: 0 };
+    t.eoa += e.eoa; t.h += Number(e.akquise_h); t.ter += e.t0; t.t1 += e.t1; t.ig += e.ig; tagMap.set(k, t);
+  }
+  const tage = [...tagMap.values()];
 
   // --- Elite Call (nur lesend, mit eigenem Schlüssel) ---
   const kunden: Kunde[] = [], pot: Pot[] = [], ziele: Record<string, number> = {};
@@ -142,5 +151,5 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
 
   // AzA-Anträge über den Vertriebspartner der direkten Ebene zuordnen ("?" = niemand aus deiner Struktur erkannt)
   const aza = azaRoh ? { ...azaRoh, vertraege: azaRoh.vertraege.map((v) => ({ ...v, g: gruppeVonName(v.vp) ?? "?" })) } : null;
-  return { heute, gruppen, kunden, pot, ziele, akquise, ecFehler, appFehler, aza, pxFehler };
+  return { heute, gruppen, kunden, pot, ziele, akquise, tage, ecFehler, appFehler, aza, pxFehler };
 }

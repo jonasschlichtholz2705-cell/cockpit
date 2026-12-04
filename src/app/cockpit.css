@@ -140,3 +140,15 @@
 .ck .zs-r .t small{display:block;color:var(--muted);font-size:12px;font-weight:400}
 .ck .zs-r .s{font-weight:700;font-size:17px;font-variant-numeric:tabular-nums;text-align:right}
 .ck .zs-r .p{color:var(--muted);font-size:13px;text-align:right;font-variant-numeric:tabular-nums}
+.ck .dg{padding:16px 18px}
+.ck .dg-kopf{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 14px;margin-bottom:14px}
+.ck .dg-flaeche{position:relative;height:170px;display:flex;align-items:flex-end;gap:3px;border-bottom:1px solid var(--l2)}
+.ck .dg-bar{flex:1;height:100%;display:flex;align-items:flex-end;min-width:0}
+.ck .dg-bar i{display:block;width:100%;background:var(--r);border-radius:3px 3px 0 0;min-height:1px}
+.ck .dg-bar.so i{opacity:.35}
+.ck .dg-bar.heute i{background:repeating-linear-gradient(45deg,var(--r) 0 4px,rgba(224,68,58,.55) 4px 8px)}
+.ck .dg-bar:hover i{filter:brightness(1.3)}
+.ck .dg-soll{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.45);pointer-events:none;z-index:1}
+.ck .dg-soll span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--muted);background:var(--kc);padding:0 4px;border-radius:4px}
+.ck .dg-achse{display:flex;gap:3px;margin-top:5px}
+.ck .dg-achse span{flex:1;min-width:0;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:visible}

@@ -92,7 +92,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         <p className="sub">{kurz(C.heute)} · PraeLux, Elite Call und Team-App · aktualisiert sich jede Minute</p>
       </div>
       <nav className="reiter">
-        {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"], ["statistik", "Statistik"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
+        {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"], ["verlauf", "Verlauf"], ["statistik", "Statistik"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
       </nav>
       <div className="chips">{filter.map((x) => <Link key={x.id} href={href({ f: x.id })} className={`${f === x.id ? "an" : ""} ${x.sum ? "sum" : ""}`}>{x.name}</Link>)}</div>
       {C.appFehler && <div className="warn">{C.appFehler}</div>}
@@ -177,6 +177,50 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
             <td>{a.eoa ? <span className={`pill ${a.an / a.eoa >= 0.1 ? "ok" : "schlecht"}`}>{Math.round((a.an / a.eoa) * 100)} %</span> : "–"}</td><td>{a.tel}</td><td>{a.ter}</td><td>{a.t1}</td><td>{a.ig}</td><td>{zahl(a.h)}</td></tr>)}
         </tbody></table></div>
         <p className="sub">Woche ab {kurz(wochenStart(C.heute))}. Standard: 10 % Antworten je EOA, 10 % Telefonate je Antwort.</p>
+      </div>
+    );
+  }
+
+  if (tab === "verlauf") {
+    const n = C.akquise.d30.filter((a) => sel(a.g)).length;
+    const tage: string[] = []; for (let i = 29; i >= 0; i--) tage.push(plus(C.heute, -i));
+    const reihe = (k: "eoa" | "h" | "ter") => tage.map((d) => C.tage.filter((t) => t.d === d && sel(t.g)).reduce((s, t) => s + t[k], 0));
+    const diagramm = (titel: string, icon: string, werte: number[], soll: number | null, fmt: (v: number) => string) => {
+      const arbeit = werte.filter((_, i) => new Date(tage[i] + "T12:00:00Z").getUTCDay() !== 0 && tage[i] < C.heute);
+      const schnitt = arbeit.length ? arbeit.reduce((a, b) => a + b, 0) / arbeit.length : 0;
+      const top = Math.max(1, soll ?? 0, ...werte) * 1.08;
+      const w7 = werte.slice(-8, -1).reduce((a, b) => a + b, 0) / 7, v7 = werte.slice(-15, -8).reduce((a, b) => a + b, 0) / 7;
+      return (
+        <div className="karte dg">
+          <div className="kt"><Icon d={icon} />{titel}</div>
+          <div className="dg-kopf">
+            <div><div className="lab">Ø pro Arbeitstag</div><div className="mittel">{fmt(schnitt)}</div></div>
+            <div><div className="lab">Gestern</div><div className="mittel">{fmt(werte[28])}</div></div>
+            <div><div className="lab">Heute</div><div className="mittel">{fmt(werte[29])}</div></div>
+            <div><div className="lab">7 Tage zur Vorwoche</div><div className="mittel" style={{ color: v7 ? (w7 >= v7 ? "var(--ok)" : "var(--bad)") : undefined }}>{v7 ? `${w7 >= v7 ? "+" : ""}${Math.round(((w7 - v7) / v7) * 100)} %` : "–"}</div></div>
+          </div>
+          <div className="dg-flaeche">
+            {soll !== null && <div className="dg-soll" style={{ bottom: `${(soll / top) * 100}%` }}><span>Standard {fmt(soll)}</span></div>}
+            {werte.map((v, i) => {
+              const d = tage[i], so = new Date(d + "T12:00:00Z").getUTCDay() === 0;
+              return <div key={d} className={`dg-bar ${so ? "so" : ""} ${d === C.heute ? "heute" : ""}`} title={`${wt(d)} ${kurz(d)}: ${fmt(v)}`}><i style={{ height: `${(v / top) * 100}%`, background: soll !== null && v >= soll ? "var(--ok)" : undefined }} /></div>;
+            })}
+          </div>
+          <div className="dg-achse">{tage.map((d, i) => <span key={d}>{new Date(d + "T12:00:00Z").getUTCDay() === 1 || i === 29 ? kurz(d) : ""}</span>)}</div>
+        </div>
+      );
+    };
+    const ganz = (v: number) => Math.round(v).toLocaleString("de-DE");
+    return (
+      <div className="ck">{kopf}
+        <h2>{fName}: Akquise pro Tag, letzte 30 Tage</h2>
+        <p className="sub">{n} aktive Partner in der Auswahl. Linie = Standard für alle zusammen (100 Nachrichten bzw. 2 Std. je Partner und Tag). Grüner Balken = Standard erreicht, Sonntage blass.</p>
+        {diagramm("Nachrichten (EOAs)", PFEIL, reihe("eoa"), n ? 100 * n : null, ganz)}
+        <div className="zwei">
+          {diagramm("Akquise-Stunden", KAL, reihe("h"), n ? 2 * n : null, (v) => zahl(v))}
+          {diagramm("Termine gelegt", LEUTE, reihe("ter"), null, ganz)}
+        </div>
+        <p className="sub">Aus der Team-App. Fährst du mit der Maus über einen Balken, siehst du Tag und Wert.</p>
       </div>
     );
   }

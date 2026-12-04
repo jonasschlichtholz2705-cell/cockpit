@@ -10,6 +10,7 @@ import { ladeCockpit, wochenStart, satzVon, type Cockpit, type Akq, type Kunde }
 import "./cockpit.css";
 import { abmelden } from "./login/actions";
 import { Zukunftsrechner } from "./zukunft";
+import { NeuLaden } from "./neu/knopf";
 
 export const metadata: Metadata = { title: "Cockpit" };
 
@@ -89,7 +90,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
     <>
       <div>
         <h1>Cockpit</h1>
-        <p className="sub">{kurz(C.heute)} · PraeLux, Elite Call und Team-App · aktualisiert sich jede Minute</p>
+        <div className="zeile"><p className="sub" style={{ margin: 0 }}>{kurz(C.heute)} · PraeLux, Elite Call und Team-App · aktualisiert sich jede Minute</p><NeuLaden /></div>
       </div>
       <nav className="reiter">
         {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"], ["verlauf", "Verlauf"], ["statistik", "Statistik"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}

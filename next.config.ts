@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   // Reiter komplett vorladen (Link prefetch) und 5 Minuten im Browser halten: Wechsel ohne Wartezeit.
   partialPrefetching: false,
-  experimental: { staleTimes: { dynamic: 300, static: 300 } },
+  experimental: { staleTimes: { dynamic: 30, static: 300 } },
   turbopack: {
     rules: {
       "*.css": {

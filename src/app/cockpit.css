@@ -153,3 +153,5 @@
 .ck .dg-achse{display:flex;gap:3px;margin-top:5px}
 .ck .dg-achse span{flex:1;min-width:0;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:visible}
 .ck .zs-r.ist .t,.ck .zs-r.ist .s{color:var(--r)}
+.ck .neu-knopf{border:1px solid var(--l2);background:var(--kc);color:var(--ink);border-radius:10px;padding:6px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ck .neu-knopf:disabled{opacity:.6}

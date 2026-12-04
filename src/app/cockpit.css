@@ -152,3 +152,4 @@
 .ck .dg-soll span{position:absolute;right:0;top:-18px;font-size:11px;color:var(--muted);background:var(--kc);padding:0 4px;border-radius:4px}
 .ck .dg-achse{display:flex;gap:3px;margin-top:5px}
 .ck .dg-achse span{flex:1;min-width:0;font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:visible}
+.ck .zs-r.ist .t,.ck .zs-r.ist .s{color:var(--r)}

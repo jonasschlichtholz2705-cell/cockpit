@@ -363,14 +363,20 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
           </div>
         </div>
         <div className="karte"><div className="kt"><Icon d={KAL} />Fixierter Umsatz ab heute</div>
-          <div className="zs">{R.fen.map((w) => (
+          <div className="zs">
+            <div className="zs-r ist">
+              <div className="t">Ist realisiert<small>AzA bis jetzt</small></div>
+              <div className="s">{eur(R.real)}</div>
+              <div className="p">{R.ziel ? pct(R.real, R.ziel) : ""}</div>
+            </div>
+            {R.fen.map((w) => (
             <div key={w.id} className="zs-r">
               <div className="t">{w.name}<small>{wt(w.bis)} {kurz(w.bis)}</small></div>
-              <div className="s">{eur(w.summe)}</div>
+              <div className="s">{eur(R.real + w.summe)}</div>
               <div className="p">{R.ziel ? pct(R.real + w.summe, R.ziel) : ""}</div>
             </div>
           ))}</div>
-          <p className="notiz" style={{ marginTop: 6 }}>Fixierter Umsatz bis zum Tag (T3 mit Datum und Prognose). Prozent = realisiert plus fixiert vom Monatsziel.</p>
+          <p className="notiz" style={{ marginTop: 6 }}>Betrag = schon realisiert plus fest terminierte T3 bis zum Tag. Prozent vom Monatsziel.</p>
         </div>
       </div>
       {R.ueber.length > 0 && <div className="warn"><b>{R.ueber.length} T3 in der Vergangenheit ohne realisierten Umsatz</b> ({eur(R.ueber.reduce((s, k) => s + k.p, 0))} Prognose): {R.ueber.map((k) => `${k.n} ${kurz(k.t3)}`).join(", ")}. Weder in Elite Call realisiert noch als AzA in PraeLux.</div>}

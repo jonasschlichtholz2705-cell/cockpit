@@ -148,7 +148,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
           const ich = satzVon(C.gruppen.find((g) => g.id === "ich")?.position ?? null);
           const zeilen = daten.map((d) => {
             const diff = d.g.id === "ich" ? ich : Math.max(0, ich - satzVon(d.g.position));
-            return { d, diff, ist: (d.r.real * diff) / 1000, pot: ((d.r.real + d.fm) * diff) / 1000, plan: (d.r.ziel * diff) / 1000 };
+            return { d, diff, ist: (d.r.real * diff) / 1000, pot: ((d.r.real + d.fm) * diff) / 1000, plan: ((d.r.real + d.r.offen) * diff) / 1000 };
           }).sort((a, b) => b.plan + b.pot - (a.plan + a.pot));
           const S = zeilen.reduce((s, z) => ({ ist: s.ist + z.ist, pot: s.pot + z.pot, plan: s.plan + z.plan }), { ist: 0, pot: 0, plan: 0 });
           return (
@@ -156,18 +156,18 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
               <div className="raster drei" style={{ marginBottom: 12 }}>
                 <div className="kachel"><div className="lab">Ist</div><div className="gross">{eur(S.ist)}</div><div className="notiz">auf realisierte AzA · ausgezahlt {eur(S.ist * 0.8)}</div></div>
                 <div className="kachel"><div className="lab">Fixiert</div><div className="gross">{eur(S.pot)}</div><div className="notiz">realisiert plus fixierte T3 · ausgezahlt {eur(S.pot * 0.8)}</div></div>
-                <div className="kachel hervor"><div className="lab">Bei geplantem Umsatz</div><div className="gross">{eur(S.plan)}</div><div className="notiz">wenn alle Ziele erreicht · ausgezahlt {eur(S.plan * 0.8)}</div></div>
+                <div className="kachel hervor"><div className="lab">Bei Umsatzprognose</div><div className="gross">{eur(S.plan)}</div><div className="notiz">realisiert plus alle offenen Prognosen · ausgezahlt {eur(S.plan * 0.8)}</div></div>
               </div>
-              <div className="tab" style={{ border: 0, background: "none" }}><table><thead><tr><th>Direkter</th><th>Dein Satz</th><th>Ist</th><th>Fixiert</th><th>Geplant</th></tr></thead><tbody>
+              <div className="tab" style={{ border: 0, background: "none" }}><table><thead><tr><th>Direkter</th><th>Dein Satz</th><th>Ist</th><th>Fixiert</th><th>Prognose</th></tr></thead><tbody>
                 {zeilen.map(({ d, diff, ist, pot, plan }) => <tr key={d.g.id}>
                   <td>{d.g.id === "ich" ? "Ich (Eigengeschäft)" : d.g.name}<div className="notiz">{d.g.id === "ich" ? "voller Satz" : d.g.position ?? "Trainee?"}</div></td>
                   <td>{diff} ‰</td>
                   <td>{eur(ist)}<div className="notiz">{keur(d.r.real)} BWS</div></td>
                   <td>{eur(pot)}<div className="notiz">{keur(d.r.real + d.fm)} BWS</div></td>
-                  <td><b>{eur(plan)}</b><div className="notiz">{d.r.ziel ? `${keur(d.r.ziel)} Ziel` : "kein Ziel"}</div></td></tr>)}
+                  <td><b>{eur(plan)}</b><div className="notiz">{keur(d.r.real + d.r.offen)} BWS</div></td></tr>)}
                 <tr><td><b>Gesamt</b></td><td></td><td><b>{eur(S.ist)}</b></td><td><b>{eur(S.pot)}</b></td><td><b>{eur(S.plan)}</b></td></tr>
               </tbody></table></div>
-              <p className="notiz" style={{ marginTop: 8 }}>Geplant = BWS-Ziel des Monats aus Elite Call. Eigengeschäft voller Satz ({ich} ‰), Linien = Differenz zum Satz des Direkten (Position aus der Team-App). Ausgezahlt = nach 20 % Stornoreserve.</p>
+              <p className="notiz" style={{ marginTop: 8 }}>Prognose = realisiert plus alle offenen Umsatzprognosen aus Elite Call, auch ohne T3-Datum. Eigengeschäft voller Satz ({ich} ‰), Linien = Differenz zum Satz des Direkten (Position aus der Team-App). Ausgezahlt = nach 20 % Stornoreserve.</p>
             </div>
           );
         })()}

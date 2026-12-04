@@ -15,7 +15,15 @@ export type Pot = { fk: string; n: string; tg: string; ig: string; ks: string; e
 export type Akq = { id: string; n: string; g: string; eoa: number; an: number; tel: number; ter: number; t1: number; t2: number; t3: number; ig: number; owe: number; swe: number; h: number };
 export type Zeitraum = "heute" | "gestern" | "woche" | "monat" | "d30";
 export type Tag = { d: string; g: string; eoa: number; h: number; ter: number; t1: number; ig: number }; // Akquise je Tag und Linie
-export type Gruppe = { id: string; name: string; rest: boolean };
+export type Gruppe = { id: string; name: string; rest: boolean; position: string | null };
+
+// Provisionssatz in Promille nach PraeLux-Karrieretabelle (Führungslaufbahn)
+export function satzVon(position: string | null): number {
+  const p = (position ?? "").toLowerCase();
+  if (/general/.test(p)) return 35; if (/division/.test(p)) return 33; if (/region/.test(p)) return 31; if (/branchen/.test(p)) return 27;
+  if (/teamleit/.test(p)) return 22; if (/senior|\bsb\b/.test(p)) return 17; if (/junior|\bjb\b/.test(p)) return 12;
+  if (/gold/.test(p)) return 8; if (/silber/.test(p)) return 7; if (/bronze/.test(p)) return 6; return 5;
+}
 export type Cockpit = {
   heute: string;
   gruppen: Gruppe[];
@@ -83,8 +91,8 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   };
   const unter = partner.filter((p) => direkt(p.id) !== null);
   const meinBereich = new Set(bereiche(unter).liste.find((b) => b.mitglieder.includes(ichId))?.mitglieder ?? [ichId]);
-  const gruppen: Gruppe[] = [{ id: "ich", name: "Ich (eigene Prozesse)", rest: true },
-    ...unter.filter((p) => p.fk_id === ichId).map((p) => ({ id: p.id, name: p.name, rest: meinBereich.has(p.id) }))
+  const gruppen: Gruppe[] = [{ id: "ich", name: "Ich (eigene Prozesse)", rest: true, position: von.get(ichId)?.position ?? "Seniorberater" },
+    ...unter.filter((p) => p.fk_id === ichId).map((p) => ({ id: p.id, name: p.name, rest: meinBereich.has(p.id), position: p.position ?? null }))
       .sort((a, b) => Number(b.rest) - Number(a.rest) || a.name.localeCompare(b.name))];
 
   // Name aus Elite Call → Partner der Team-App

@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 import { Skelett } from "@/components/skelett";
 import { Karte } from "@/components/liga";
 import { ladeIch } from "@/lib/ich";
-import { ladeCockpit, wochenStart, type Cockpit, type Akq, type Kunde } from "@/lib/cockpit";
+import { ladeCockpit, wochenStart, satzVon, type Cockpit, type Akq, type Kunde } from "@/lib/cockpit";
 import "./cockpit.css";
 import { abmelden } from "./login/actions";
 import { Zukunftsrechner } from "./zukunft";
@@ -143,6 +143,28 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
           {block("Gesamt", () => true)}
         </div>
         <p className="sub">Große Zahl = realisiert plus fest terminierte T3 bis Monatsende. Balken: rot realisiert, hell fixiert.</p>
+        {(() => {
+          const ich = satzVon(C.gruppen.find((g) => g.id === "ich")?.position ?? null);
+          const zeilen = daten.map((d) => {
+            const diff = d.g.id === "ich" ? ich : Math.max(0, ich - satzVon(d.g.position));
+            return { d, diff, ist: (d.r.real * diff) / 1000, pot: ((d.r.real + d.fm) * diff) / 1000 };
+          }).sort((a, b) => b.pot - a.pot);
+          const sIst = zeilen.reduce((s, z) => s + z.ist, 0), sPot = zeilen.reduce((s, z) => s + z.pot, 0);
+          return (
+            <div className="karte"><div className="kt"><Icon d={POKAL} />Dein Verdienst im {monatName} je Direktem</div>
+              <div className="raster drei" style={{ marginBottom: 12 }}>
+                <div className="kachel"><div className="lab">Verdienst Ist</div><div className="gross">{eur(sIst)}</div><div className="notiz">auf realisierte AzA</div></div>
+                <div className="kachel hervor"><div className="lab">Verdienst potenziell</div><div className="gross">{eur(sPot)}</div><div className="notiz">realisiert plus fixiert bis Monatsende</div></div>
+                <div className="kachel"><div className="lab">Auszahlung potenziell</div><div className="gross">{eur(sPot * 0.8)}</div><div className="notiz">nach 20 % Stornoreserve</div></div>
+              </div>
+              <div className="tab" style={{ border: 0, background: "none" }}><table><thead><tr><th>Direkter</th><th>Position</th><th>Dein Satz</th><th>BWS real. + fix.</th><th>Ist</th><th>Potenziell</th></tr></thead><tbody>
+                {zeilen.map(({ d, diff, ist, pot }) => <tr key={d.g.id}><td>{d.g.id === "ich" ? "Ich (Eigengeschäft)" : d.g.name}</td><td>{d.g.id === "ich" ? "–" : d.g.position ?? "Trainee?"}</td>
+                  <td>{diff} ‰</td><td>{eur(d.r.real + d.fm)}</td><td>{eur(ist)}</td><td><b>{eur(pot)}</b></td></tr>)}
+              </tbody></table></div>
+              <p className="notiz" style={{ marginTop: 8 }}>Eigengeschäft voller Satz ({ich} ‰), Teamgeschäft = Differenz zwischen deinem Satz und dem des Direkten. Positionen aus der Team-App, Sätze aus der PraeLux-Karrieretabelle. Ein Direkter auf deiner Stufe bringt 0 €.</p>
+            </div>
+          );
+        })()}
         <h3 className="abschnitt">Restbereich</h3>
         <div className="pkraster">{daten.filter((d) => d.g.rest).map(karte)}</div>
         {daten.some((d) => !d.g.rest) && <><h3 className="abschnitt">Eigene Linien</h3><div className="pkraster">{daten.filter((d) => !d.g.rest).map(karte)}</div></>}

@@ -11,6 +11,7 @@ import "./cockpit.css";
 import { abmelden } from "./login/actions";
 import { Zukunftsrechner } from "./zukunft";
 import { NeuLaden } from "./neu/knopf";
+import { BereichWahl } from "./bereich-wahl";
 
 export const metadata: Metadata = { title: "Cockpit" };
 
@@ -64,6 +65,8 @@ const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stro
 const POKAL = "M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3";
 const KAL = "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4";
 const LEUTE = "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7";
+const VERLAUF = "M3 3v18h18M7 15l4-4 3 3 6-7";
+const STAT = "M4 20V10M10 20V4M16 20v-7M22 20H2";
 const PFEIL = "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z";
 
 const PFLICHT = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"] as const;
@@ -92,10 +95,13 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         <h1>Cockpit</h1>
         <div className="zeile"><p className="sub" style={{ margin: 0 }}>{kurz(C.heute)} · PraeLux, Elite Call und Team-App · aktualisiert sich jede Minute</p><NeuLaden /></div>
       </div>
-      <nav className="reiter">
-        {[["umsatz", "Umsatz & Zeitfenster"], ["ebene", "Direkte Ebene"], ["akquise", "Akquise"], ["termine", "Termine"], ["verlauf", "Verlauf"], ["statistik", "Statistik"]].map(([k, l]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}>{l}</Link>)}
-      </nav>
-      <div className="chips">{filter.map((x) => <Link key={x.id} href={href({ f: x.id })} className={`${f === x.id ? "an" : ""} ${x.sum ? "sum" : ""}`}>{x.name}</Link>)}</div>
+      <div className="leiste">
+        <nav className="reiter">
+          {([["umsatz", "Umsatz", POKAL], ["ebene", "Direkte Ebene", LEUTE], ["akquise", "Akquise", PFEIL], ["termine", "Termine", KAL], ["verlauf", "Verlauf", VERLAUF], ["statistik", "Statistik", STAT]] as const)
+            .map(([k, l, ic]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}><Icon d={ic} /><span>{l}</span></Link>)}
+        </nav>
+        <BereichWahl wert={f} optionen={filter.map((x) => ({ id: x.id, name: x.name, href: href({ f: x.id }), sum: !!x.sum }))} />
+      </div>
       {C.appFehler && <div className="warn">{C.appFehler}</div>}
       {C.ecFehler && <div className="warn">{C.ecFehler}</div>}
       {C.pxFehler && <div className="warn">PraeLux: {C.pxFehler}{C.aza ? " – zeige letzten Stand." : ""}</div>}

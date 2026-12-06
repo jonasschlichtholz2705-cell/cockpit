@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 // AzA aus PraeLux (Antragsstatus → Kundenprozesse). Letzter guter Stand liegt als JSON
 // in einem privaten Supabase-Storage-Bucket der Team-App, falls PraeLux mal nicht erreichbar ist.
 export type AzaMonat = { m: string; aza: number; ein: number }; // m = "12.2026"
-export type AzaVertrag = { m: string; d: string; k: string; vp: string; bws: number };
+export type AzaVertrag = { m: string; d: string; k: string; vp: string; sv?: string; bws: number }; // sv = Führungskraft des VP laut PraeLux
 export type Aza = { stand: string; monate: AzaMonat[]; vertraege: AzaVertrag[] };
 
 const BUCKET = "cockpit", DATEI = "aza.json";

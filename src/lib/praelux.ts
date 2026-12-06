@@ -72,10 +72,10 @@ async function lade(monat: string): Promise<Aza> {
       headers: { "X-CSRF-TOKEN": csrf, "X-Requested-With": "XMLHttpRequest", Accept: "application/json" },
     });
     if (res.ok) {
-      const j = (await res.json()) as { customerProcesses?: { bws?: number; customer?: { firstname?: string; lastname?: string; mediator?: { first_name?: string; last_name?: string } }; contracts?: { contract_date?: string }[] }[] };
+      const j = (await res.json()) as { customerProcesses?: { bws?: number; customer?: { firstname?: string; lastname?: string; mediator?: { first_name?: string; last_name?: string }; supervisor?: { first_name?: string; last_name?: string } }; contracts?: { contract_date?: string }[] }[] };
       for (const p of j.customerProcesses ?? []) {
         const daten = (p.contracts ?? []).map((c) => txt(c.contract_date)).filter(Boolean).sort((a, b) => a.split(".").reverse().join().localeCompare(b.split(".").reverse().join()));
-        vertraege.push({ m: monat, d: daten[0] ?? "", k: name(p.customer), vp: name(p.customer?.mediator), bws: zahl(p.bws) });
+        vertraege.push({ m: monat, d: daten[0] ?? "", k: name(p.customer), vp: name(p.customer?.mediator), sv: name(p.customer?.supervisor), bws: zahl(p.bws) });
       }
     }
   }

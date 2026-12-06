@@ -105,6 +105,8 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
       {C.appFehler && <div className="warn">{C.appFehler}</div>}
       {C.ecFehler && <div className="warn">{C.ecFehler}</div>}
       {C.pxFehler && <div className="warn">PraeLux: {C.pxFehler}{C.aza ? " – zeige letzten Stand." : ""}</div>}
+      {(() => { const mk = `${C.heute.slice(5, 7)}.${C.heute.slice(0, 4)}`, o = C.aza?.vertraege.filter((v) => v.m === mk && v.g === "?") ?? [];
+        return o.length > 0 && <div className="warn">{o.length} AzA keinem Bereich zugeordnet (zählt nur bei Gesamt): {o.map((v) => `${v.k} über ${v.vp}${v.sv ? ` (FK ${v.sv})` : ""}`).join(", ")}. Partner in der Team-App unter der richtigen Führungskraft anlegen.</div>; })()}
     </>
   );
 

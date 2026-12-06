@@ -105,6 +105,16 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
     return k.length === 1 ? k[0] : null;
   };
   const gruppeVonName = (name: string) => { for (const teil of String(name).split(/[\/,+&]/)) { const p = finde(teil); if (p) return direkt(p.id) ?? "ich"; } return null; };
+  // Neue Partner, die (noch) nicht in der Team-App stehen: über den Strukturbaum in Elite Call nach oben gehen,
+  // bis ein bekannter Partner kommt (z. B. neuer VP unter Konrad → Konrad → Oles Linie).
+  const ecT = (ecTeam && !ecTeam.error ? ecTeam.data ?? [] : []) as { id: string; name: string; fk: string | null }[];
+  const ecVon = new Map(ecT.map((t) => [t.id, t]));
+  const gruppeTief = (n: string): string | null => {
+    const g = gruppeVonName(n); if (g) return g;
+    let t = ecT.find((x) => norm(x.name) === norm(n));
+    for (let i = 0; t && i < 30; i++) { const h = gruppeVonName(t.name); if (h) return h; t = t.fk ? ecVon.get(t.fk) : undefined; }
+    return null;
+  };
 
   // --- Akquise (Team-App, Tabelle eintrag) ---
   const akquise = { heute: [] as Akq[], gestern: [] as Akq[], woche: [] as Akq[], monat: [] as Akq[], d30: [] as Akq[] };
@@ -137,7 +147,7 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
     const baum = new Set<string>([ich.id]);
     for (let w = true; w;) { w = false; for (const t of team ?? []) if (t.fk && baum.has(t.fk) && !baum.has(t.id)) { baum.add(t.id); w = true; } }
     const name = new Map((team ?? []).map((t) => [t.id, t.name as string]));
-    const gruppeFuer = (fk: string, tipp: string) => fk === ich.id ? (gruppeVonName(tipp) ?? "ich") : (gruppeVonName(name.get(fk) ?? "") ?? gruppeVonName(tipp) ?? "ich");
+    const gruppeFuer = (fk: string, tipp: string) => fk === ich.id ? (gruppeTief(tipp) ?? "ich") : (gruppeTief(name.get(fk) ?? "") ?? gruppeTief(tipp) ?? "ich");
     const ids = [...baum];
     const [{ data: docs, error: de }, { data: goals }] = await Promise.all([
       ec.from("docs").select("collection, fk, data").in("collection", ["um", "vp"]).in("fk", ids),
@@ -158,6 +168,6 @@ export async function ladeCockpit(ichId: string): Promise<Cockpit> {
   } catch (e) { ecFehler = "Elite Call nicht erreichbar: " + ((e as Error).message || String(e)); }
 
   // AzA-Anträge über den Vertriebspartner der direkten Ebene zuordnen ("?" = niemand aus deiner Struktur erkannt)
-  const aza = azaRoh ? { ...azaRoh, vertraege: azaRoh.vertraege.map((v) => ({ ...v, g: gruppeVonName(v.vp) ?? "?" })) } : null;
+  const aza = azaRoh ? { ...azaRoh, vertraege: azaRoh.vertraege.map((v) => ({ ...v, g: gruppeTief(v.vp) ?? (v.sv ? gruppeTief(v.sv) : null) ?? "?" })) } : null;
   return { heute, gruppen, kunden, pot, ziele, akquise, tage, ecFehler, appFehler, aza, pxFehler };
 }

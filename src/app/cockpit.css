@@ -205,3 +205,5 @@
 .ck .bf-auf summary::after{content:"⌄";margin-left:auto;color:var(--muted)}.ck .bf-auf[open] summary::after{transform:rotate(180deg)}
 .ck .bf-auf summary span{color:var(--muted);font-size:13px}
 .ck .bf-auf .zr-felder{align-items:end}
+.ck .bf-rest{margin-top:5px}.ck .bf-rest input{font-size:24px;font-weight:700;letter-spacing:-.02em;padding:3px 0}.ck .bf-rest input::placeholder{font-size:16px;font-weight:500;letter-spacing:0}
+.ck .bf-rest.mau input{color:var(--bad)}.ck .bf-rest.gut input{color:var(--ok)}

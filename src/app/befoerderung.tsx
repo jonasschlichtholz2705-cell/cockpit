@@ -151,9 +151,13 @@ export function Befoerderung({ heute }: { heute: string }) {
 
       <div className="raster drei">
         {stand("BWS gesamt", b(w), ok.ges, ok.ges ? `Ziel ${b(z.ges)} erreicht` : `${b(z.ges - w)} fehlen bis ${b(z.ges)}`, w / z.ges)}
-        {jetzt.rest == null
-          ? <div className="karte"><div className="lab">Restbereich</div><div className="zr-ein" style={{ margin: "8px 0" }}><Zahl name="Restbereich bereits" minus leer="Stand eintragen" wert={S.restStand} setze={(v) => setze({ restStand: v })} /></div><div className="notiz">oder Screenshot der stärksten Struktur hinzufügen</div></div>
-          : stand("Restbereich", b(jetzt.rest), ok.rest, ok.rest ? `Ziel ${b(z.rest)} erreicht` : `${b(z.rest - jetzt.rest)} fehlen bis ${b(z.rest)}`, jetzt.rest / z.rest)}
+        {R.restJe
+          ? stand("Restbereich", b(jetzt.rest), ok.rest, ok.rest ? `Ziel ${b(z.rest)} erreicht` : `${b(z.rest - (jetzt.rest ?? 0))} fehlen bis ${b(z.rest)}`, (jetzt.rest ?? 0) / z.rest)
+          : <div className="karte"><div className="lab">Restbereich</div>
+            {/* Feld bleibt immer stehen, sonst verschwindet es beim Tippen */}
+            <div className={`zr-ein bf-rest ${farbe(ok.rest)}`}><Zahl name="Restbereich bereits" minus leer="Stand eintragen" wert={S.restStand} setze={(v) => setze({ restStand: v })} /></div>
+            {jetzt.rest != null && <div className="meter"><i style={{ left: 0, width: `${Math.max(0, Math.min(100, (jetzt.rest / z.rest) * 100))}%`, background: ok.rest ? "var(--ok)" : "var(--r)" }} /></div>}
+            <div className="notiz" style={{ marginTop: 8 }}>{jetzt.rest == null ? "oder Screenshot der stärksten Struktur hinzufügen" : ok.rest ? `Ziel ${b(z.rest)} erreicht` : `${b(z.rest - jetzt.rest)} fehlen bis ${b(z.rest)}`}</div></div>}
         {stand("Stornoquote", p1(quote(jetzt)), ok.quote, `höchstens ${z.quote} % erlaubt`)}
       </div>
       {R.restFehlt.length > 0 && <div className="warn">Für {R.restFehlt.map(kurz).join(", ")} fehlt der Restbereich, dort wird 0 gerechnet. Screenshot der stärksten Struktur hinzufügen.</div>}

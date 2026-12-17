@@ -10,6 +10,7 @@ import { ladeCockpit, wochenStart, satzVon, type Cockpit, type Akq, type Kunde }
 import "./cockpit.css";
 import { abmelden } from "./login/actions";
 import { Zukunftsrechner } from "./zukunft";
+import { Befoerderung } from "./befoerderung";
 import { NeuLaden } from "./neu/knopf";
 import { BereichWahl } from "./bereich-wahl";
 
@@ -67,6 +68,7 @@ const KAL = "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4";
 const LEUTE = "M9 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-5-6.7";
 const VERLAUF = "M3 3v18h18M7 15l4-4 3 3 6-7";
 const STAT = "M4 20V10M10 20V4M16 20v-7M22 20H2";
+const ZIELSCHEIBE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 13a1 1 0 1 0 0-2 1 1 0 0 0 0 2z";
 const PFEIL = "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z";
 
 const PFLICHT = ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY", "SUPABASE_SECRET_KEY"] as const;
@@ -97,7 +99,7 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
       </div>
       <div className="leiste">
         <nav className="reiter">
-          {([["umsatz", "Umsatz", POKAL], ["ebene", "Direkte Ebene", LEUTE], ["akquise", "Akquise", PFEIL], ["termine", "Termine", KAL], ["verlauf", "Verlauf", VERLAUF], ["statistik", "Statistik", STAT]] as const)
+          {([["umsatz", "Umsatz", POKAL], ["ebene", "Direkte Ebene", LEUTE], ["akquise", "Akquise", PFEIL], ["termine", "Termine", KAL], ["verlauf", "Verlauf", VERLAUF], ["statistik", "Statistik", STAT], ["befoerderung", "Beförderung", ZIELSCHEIBE]] as const)
             .map(([k, l, ic]) => <Link key={k} href={href({ tab: k })} className={tab === k ? "an" : ""}><Icon d={ic} /><span>{l}</span></Link>)}
         </nav>
         <BereichWahl wert={f} optionen={filter.map((x) => ({ id: x.id, name: x.name, href: href({ f: x.id }), sum: !!x.sum }))} />
@@ -109,6 +111,8 @@ async function Inhalt({ searchParams }: { searchParams: Promise<Such> }) {
         return o.length > 0 && <div className="warn">{o.length} AzA keinem Bereich zugeordnet (zählt nur bei Gesamt): {o.map((v) => `${v.k} über ${v.vp}${v.sv ? ` (FK ${v.sv})` : ""}`).join(", ")}. Partner in der Team-App unter der richtigen Führungskraft anlegen.</div>; })()}
     </>
   );
+
+  if (tab === "befoerderung") return <div className="ck">{kopf}<h2>Beförderung</h2><Befoerderung heute={C.heute} /></div>;
 
   if (tab === "ebene") {
     const fx = (r: ReturnType<typeof rechne>, id: string) => r.fen.find((x) => x.id === id)!.summe;

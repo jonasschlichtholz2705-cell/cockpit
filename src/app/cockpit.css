@@ -167,9 +167,7 @@
 /* Beförderung (befoerderung.tsx) */
 .ck .gross.gut{color:var(--ok)}.ck .gross.mau,.ck b.mau{color:var(--bad)}
 .ck .raster.drei>.karte .gross{font-size:clamp(24px,5vw,30px)}
-.ck .bf-felder small{font-size:11.5px;min-height:15px}
-.ck .bf-felder{align-content:start}
-.ck .bf-drei{grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.ck .bf-drei{grid-template-columns:repeat(3,minmax(0,1fr))}@media(max-width:640px){.ck .bf-drei{grid-template-columns:minmax(0,1fr)}.ck .bf-drei>span{display:none}}
 .ck .zr-ein select{flex:1;min-width:0;background:none!important;border:0;color:var(--ink);font:inherit;font-size:15px;font-weight:600;padding:7px 0}
 .ck .zr-ein input{background:none!important;width:100%}
 .ck .zr-ein :is(input,select):focus{box-shadow:none}.ck .zr-ein:focus-within{border-color:var(--r)}
@@ -186,5 +184,24 @@
 .ck .bf-tab small{display:block;font-size:11.5px;font-weight:400;color:var(--muted)}.ck .bf-tab small.gut{color:var(--ok)}
 .ck .bf-tab input{width:92px;border:1px solid var(--l2);border-radius:8px;padding:4px 8px;text-align:right;font:inherit;font-size:13.5px;font-variant-numeric:tabular-nums}
 .ck .bf-link{color:#ff8a7f;text-decoration:underline;cursor:pointer}
-.ck .bf-ein{display:grid;gap:10px}
-.ck .bf-ein textarea{width:100%;border:1px solid var(--l2);border-radius:10px;padding:9px 11px;font:inherit;font-size:13.5px}
+.ck .notiz.mau{color:var(--bad)}.ck b.gut{color:var(--ok)}
+.ck .neu-knopf.haupt{background:var(--r);border-color:var(--r);color:#fff}
+.ck .bf-ablage{display:grid;justify-items:center;gap:8px;text-align:center;border-style:dashed;border-color:rgba(255,255,255,.25);padding:26px 18px}
+.ck .bf-ablage p{max-width:520px;margin:0}
+.ck .bf-fund{display:grid;gap:12px}.ck .bf-fund p{margin:0}
+.ck .bf-liste{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:0 24px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.ck .bf-liste div{display:grid;grid-template-columns:84px 1fr 1fr;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.ck .bf-liste span{text-align:right;color:var(--muted)}
+.ck .bf-liste input{width:100%;min-width:0;border:1px solid var(--bad)!important;border-radius:8px;padding:3px 8px;text-align:right}
+.ck .bf-haupt{padding:20px 22px;font-size:14.5px}.ck .bf-haupt p{margin:6px 0 0}
+.ck .bf-satz{display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted)}
+.ck .bf-satz .zr-ein{display:inline-flex}.ck .bf-satz .zr-ein.kurz{width:76px}
+.ck .bf-satz :is(input,select){padding:5px 0}
+.ck .bf-x{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:14px 0 8px}
+.ck .bf-x b{font-size:clamp(38px,9vw,54px);line-height:1;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.ck .bf-x span{font-size:16px;font-weight:600}
+.ck .bf-auf summary{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 12px;cursor:pointer;list-style:none}
+.ck .bf-auf summary::-webkit-details-marker{display:none}
+.ck .bf-auf summary::after{content:"⌄";margin-left:auto;color:var(--muted)}.ck .bf-auf[open] summary::after{transform:rotate(180deg)}
+.ck .bf-auf summary span{color:var(--muted);font-size:13px}
+.ck .bf-auf .zr-felder{align-items:end}

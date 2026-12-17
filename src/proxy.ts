@@ -6,4 +6,4 @@ export async function proxy(request: NextRequest) {
  if (request.nextUrl.pathname === '/api/command-center') return NextResponse.next();
  return updateSession(request);
 }
-export const config = { matcher: ['/((?!_next/static|_next/image|icons/|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|icons/|ocr/|favicon.ico|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'] };

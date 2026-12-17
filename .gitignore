@@ -22,3 +22,6 @@ npm-debug.log*
 # Supabase CLI
 supabase/.temp/
 supabase/.branches/
+
+# Texterkennung, wird beim Bauen aus node_modules kopiert
+public/ocr/

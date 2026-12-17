@@ -1,6 +1,7 @@
 // Beförderung: Stornoquote und BWS im rollierenden Fenster der letzten 12 Abrechnungen (15. und Monatsletzter).
 // Mit jeder neuen Abrechnung fällt die älteste raus. Stornoquote = storniert ÷ BWS neu (wie PraeLux → VP Statistik).
-export type Abr = { d: string; neu: number; st: number; rest?: number };
+// stark = dieselbe Abrechnung nur für die stärkste Struktur; Restbereich = gesamt minus stark. rest = von Hand eingetragen.
+export type Abr = { d: string; neu: number; st: number; rest?: number; stark?: { neu: number; st: number } };
 export type Plan = { neu?: number; st?: number; rest?: number };
 export type Ziel = { ges: number; rest: number; quote: number };
 export type Stand = {
@@ -49,11 +50,13 @@ export function erfuellt(f: Menge, z: Ziel, art: Stand["art"]) {
   return { ges: wert(f, art) >= z.ges, rest: f.rest == null ? null : f.rest >= z.rest, quote: q == null ? null : q <= z.quote };
 }
 
+export const restZeile = (x: Abr, art: Stand["art"]) => x.rest ?? (x.stark ? wert(x, art) - wert(x.stark, art) : undefined);
+
 export function rechne(S: Stand) {
   const z: Ziel = { ...ZIEL, ...S.ziel }, s = S.stq / 100;
   const ist = [...S.liste].sort((a, b) => a.d.localeCompare(b.d)).slice(-ANZAHL);
-  const restJe = ist.some((x) => x.rest != null); // Restbereich je Abrechnung bekannt? Dann fällt auch er mit raus
-  const restVon = (l: Abr[]) => (restJe ? l.reduce((a, x) => a + (x.rest ?? 0), 0) : S.restStand ?? null);
+  const restJe = ist.some((x) => restZeile(x, S.art) != null); // Restbereich je Abrechnung bekannt? Dann fällt auch er mit raus
+  const restVon = (l: Abr[]) => (restJe ? l.reduce((a, x) => a + (restZeile(x, S.art) ?? 0), 0) : S.restStand ?? null);
   const jetzt = { ...summe(ist), rest: restVon(ist) };
   const neue: { neu: number; st: number; rest: number }[] = [];
   const zukunft = [];
@@ -67,20 +70,30 @@ export function rechne(S: Stand) {
     const f: Menge = { ...summe([...bleibt, ...neue]), rest: basis.rest == null && !restNeu ? null : (basis.rest ?? 0) + restNeu };
     zukunft.push({ d, k, p, zeile, raus: weg > 0 ? ist[weg - 1] : null, basis, f, noetig: noetig(basis, z, S.art, s) });
   }
-  return { z, s, ist, restJe, jetzt, zukunft, ziel: zukunft.find((x) => x.d === S.stichtag) ?? zukunft[0] ?? null };
+  // ohne eigene Wahl: der Termin, an dem je Abrechnung am wenigsten nötig ist
+  const leicht = zukunft.reduce<(typeof zukunft)[number] | null>((a, x) => (!a || x.noetig.x / x.k < a.noetig.x / a.k ? x : a), null);
+  return { z, s, ist, restJe, restFehlt: restJe ? ist.filter((x) => restZeile(x, S.art) == null).map((x) => x.d) : [], jetzt, zukunft, leicht, ziel: zukunft.find((x) => x.d === S.stichtag) ?? leicht };
 }
 
-// Kopierte Tabelle aus PraeLux (VP Statistik): je Datum … storniert, BWS neu, BWS. Übernommen wird nur, was rechnerisch aufgeht (neu − storniert = BWS).
-export function liesPraelux(text: string): { zeilen: Abr[]; unklar: string[] } {
-  const zeilen: Abr[] = [], unklar: string[] = [];
-  const teile = text.split(/(?=\b\d{2}\.\d{2}\.\d{4}\b)/).filter((t) => /^\d{2}\.\d{2}\.\d{4}/.test(t));
-  for (const t of teile) {
-    const tag = t.slice(0, 10), d = tag.split(".").reverse().join("-");
-    const rest = t.slice(10).split(/Gesamt|Freigegeben/)[0].replace(/[\d.,]+\s*%/g, " ").replace(/-?[\d.]+,\d{2}\s*€/g, " ");
-    const n = (rest.match(/[-−–]?\s?\d[\d.]*/g) ?? []).map((x) => (/^[-−–]/.test(x) ? -1 : 1) * Number(x.replace(/\D/g, "")));
-    const i = n.findIndex((v, j) => j + 2 < n.length && v <= 0 && n[j + 1] + v === n[j + 2]);
-    if (i < 0) { if (n.length >= 3) unklar.push(tag); continue; }
-    if (!zeilen.some((x) => x.d === d)) zeilen.push({ d, neu: n[i + 1], st: Math.abs(n[i]) });
+// Text aus PraeLux (VP Statistik), kopiert oder aus einem Screenshot gelesen: je Datum … storniert, BWS neu, BWS.
+// Übernommen wird nur, was rechnerisch aufgeht (neu − storniert = BWS). Vorzeichen zählen nicht, die gehen beim Erkennen leicht verloren.
+export type Fund = { zeilen: Abr[]; unklar: string[]; summe: { neu: number; st: number } | null };
+function dreier(t: string) {
+  const n = (t.replace(/\d[\d.,]*\s*%/g, " ").replace(/\d[\d.]*,\d{2}(?!\d)/g, " ").match(/\d[\d.]*/g) ?? []).map((x) => Number(x.replace(/\D/g, "")));
+  for (let i = 0; i < n.length; i++) for (let j = i + 1; j < n.length; j++) for (let k = j + 1; k < n.length; k++)
+    if (n[j] >= 1000 && n[k] > 0 && Math.abs(n[j] - n[i]) === n[k]) return { st: n[i], neu: n[j], zahlen: n };
+  return { zahlen: n };
+}
+export function liesPraelux(text: string): Fund {
+  const zeilen = new Map<string, Abr>(), offen = new Set<string>();
+  let summe: Fund["summe"] = null;
+  for (const t of text.split(/(?=\b\d{2}\.\d{2}\.20\d{2}\b|Gesamt|Freigegeben)/)) {
+    const r = dreier(t.replace(/^\d{2}\.\d{2}\.20\d{2}/, ""));
+    if (t.startsWith("Gesamt")) { if (!summe && r.neu != null) summe = { neu: r.neu, st: r.st }; continue; }
+    if (!/^\d{2}\.\d{2}\.20\d{2}/.test(t)) continue;
+    const d = t.slice(0, 10).split(".").reverse().join("-");
+    if (r.neu != null) { if (!zeilen.has(d)) zeilen.set(d, { d, neu: r.neu, st: r.st }); }
+    else if (r.zahlen.filter((x) => x >= 1000).length >= 2) offen.add(d);
   }
-  return { zeilen: zeilen.sort((a, b) => a.d.localeCompare(b.d)), unklar };
+  return { zeilen: [...zeilen.values()].sort((a, b) => a.d.localeCompare(b.d)), unklar: [...offen].filter((d) => !zeilen.has(d)).sort(), summe };
 }
